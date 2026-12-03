@@ -27,3 +27,6 @@ Ask Civitai to trace one existing workflow privately: worker image part, URL fet
 
 ## Pending
 Civitai developer trace; OCR implementation; pinned ONNX runtime/model integration; iframe cold/warm benchmark; independent review of branch. Source-side pixel metrics do not resolve remote delivery. Keep main unchanged until review of research changes.
+
+## Local workbench first implementation
+Pinned Transformers.js 3.8.1 browser bundle is staged by `npm run vision:runtime` from its npm package (no install scripts); the dev server permits only the three exact runtime assets. Model downloads require explicit browser consent. Florence-2 revision c08885ed6e828ef96fa098377b8e028a166e6c4f, q8; SmolVLM revision 2bb3f5c5ebd5d778f62f35655fe6dc3628e4f776, q8. One model in memory, explicit WebGPU or WASM, no paid fallback, fixed synthetic source or user-selected local file. Reports record capabilities, output, timings, source hash and weight progress; cache probe is not proof of cross-version retention. Real browser/model integration and download behavior remain unverified.
