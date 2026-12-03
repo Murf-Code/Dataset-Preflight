@@ -53,3 +53,5 @@ test('Duplicate stage cannot inherit the hidden Quick Review queue',()=>{
  assert.deepEqual(run({view:'quick',stage:1,quick:'2'}),[]);
  assert.deepEqual(run({view:'quick',stage:1,quick:'2',picked:['1']}),[['apply',['1'],'poor']]);
 });
+
+test('Quick Review does not open redundant inspection with W or Up',()=>{for(const key of ['w','ArrowUp'])assert.deepEqual(run({view:'quick',quick:'2',key}),[]);assert.deepEqual(run({view:'waterfall',focus:'2',key:'w'}),[['inspect','2']])});

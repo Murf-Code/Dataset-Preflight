@@ -203,40 +203,27 @@ with sync_playwright() as p:
     # Shared review state, quick overlays, waterfall selection and menu.
     page.locator('[data-view="quick"]').click();assert page.locator('#quick-frame').is_visible()
     assert 'S / Backspace / ↓ Skip' in page.locator('#view-hint').inner_text()
-    assert 'W / ↑ Inspect' in page.locator('#view-hint').inner_text()
+    assert 'Inspect' not in page.locator('#view-hint').inner_text()
+    assert page.locator('#quick-inspect,[data-quick-inspect]').count()==0
+    centered="()=>{const r=document.querySelector('#quick-frame').getBoundingClientRect();return Math.abs(r.top+r.height/2-innerHeight/2)<3}"
+    page.wait_for_function(centered)
+    page.locator('.rail-image[data-image-id="3"]').click()
+    page.wait_for_function(centered)
+    assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    page.locator('.rail-image[data-image-id="1"]').click()
+    page.wait_for_function(centered)
     page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     assert page.locator('.rail-image[data-image-id="2"]').count()==0
-    # Stale rail selection must not override the active image; inspect decisions stay on that image.
+    # Stale rail selection must not override the active image.
     page.locator('.rail-image[data-image-id="3"]').click(modifiers=['Control'])
     page.keyboard.press('Control+Delete')
     assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
     assert page.locator('.rail-image[data-image-id="3"]').get_attribute('data-review-state')=='untouched'
     page.keyboard.press('Control+z')
-    page.keyboard.press('w');assert page.locator('#inspect-dialog').is_visible()
-    page.locator('#inspect-remove').click()
+    page.keyboard.press('w');assert not page.locator('#inspect-dialog').is_visible()
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
-    assert page.locator('#quick-state').inner_text()=='REMOVED'
-    assert page.locator('#quick-frame').get_attribute('data-review-state')=='poor'
-    assert page.locator('[data-quick="poor"]').get_attribute('aria-pressed')=='true'
-    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
-    page.locator('[data-view="waterfall"]').click()
-    assert page.locator('.tile[data-id="1"] .decision-status').inner_text()=='REMOVED'
-    page.locator('[data-view="quick"]').click()
-    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
-    assert page.locator('#quick-state').inner_text()=='REMOVED'
-    page.keyboard.press('w');page.locator('#inspect-skip').click()
-    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
-    assert page.locator('#quick-state').inner_text()==''
-    assert page.locator('#quick-frame').get_attribute('data-review-state')=='untouched'
-    page.locator('[data-view="waterfall"]').click()
-    assert page.locator('.tile[data-id="1"] .decision-status').count()==0
-    page.locator('[data-view="quick"]').click()
-    page.keyboard.press('w');page.locator('#inspect-keep-action').click()
-    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
-    assert page.locator('#quick-state').inner_text()=='KEEP'
-    assert page.locator('[data-quick="keep"]').get_attribute('aria-pressed')=='true'
     page.locator('[data-view="waterfall"]').click()
     assert page.locator('.tile[data-id="1"] .decision-status').inner_text()=='KEEP'
     if page.locator('#selection-clear').is_visible(): page.locator('#selection-clear').click()
@@ -247,8 +234,8 @@ with sync_playwright() as p:
     page.locator('[data-view="quick"]').click()
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     frame=page.locator('#quick-frame');frame.scroll_into_view_if_needed();bounds=frame.bounding_box();left=frame.locator('[data-quick="poor"]');right=frame.locator('[data-quick="keep"]');bottom=frame.locator('[data-quick="auto"]')
-    top=frame.locator('[data-quick-inspect]');assert abs(top.bounding_box()['height']/bounds['height']-.15)<.01
-    top.click();assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert abs(left.bounding_box()['height']/bounds['height']-.75)<.01
+    assert abs(right.bounding_box()['height']/bounds['height']-.75)<.01
     assert abs(left.bounding_box()['width']/bounds['width']-.4)<.01
     assert abs(right.bounding_box()['width']/bounds['width']-.4)<.01
     assert abs(bottom.bounding_box()['height']/bounds['height']-.25)<.01
@@ -405,7 +392,7 @@ with sync_playwright() as p:
             page.locator(f'.rail-image[data-image-id="{i}"]').click()
             page.locator('#quick-image').evaluate('e=>e.decode()')
             actions=page.locator('#quick-frame .glass-action')
-            assert actions.count()==4
+            assert actions.count()==3
             assert not actions.evaluate_all(geometry),(width,height,i,actions.evaluate_all(geometry))
         page.locator('[data-view="waterfall"]').click()
     assert not errors,errors

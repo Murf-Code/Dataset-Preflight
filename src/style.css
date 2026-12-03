@@ -66,7 +66,7 @@ main:has(>section[data-panel="0"]:not([hidden])) .stat b{font-size:19px}
 
 /* Two review modes, with four disjoint action zones and an always-active Waterfall. */
 .view-switch{grid-template-columns:repeat(2,minmax(0,1fr))}
-.quick-frame .glass-poor,.quick-frame .glass-keep{top:15%;bottom:25%;height:60%}
+.quick-frame .glass-poor,.quick-frame .glass-keep{top:0;bottom:25%;height:75%}
 .tile-glass-frame .glass-poor,.tile-glass-frame .glass-keep{top:15%;bottom:auto;height:60%}
 .glass-inspect,.tile-glass-frame .glass-inspect{top:0;bottom:auto;left:0;width:100%;height:15%;z-index:2;color:white;flex-direction:row;gap:6px;padding:0}
 .near-inspect .glass-inspect{opacity:1;background:rgba(15,15,15,.43)}
@@ -140,7 +140,7 @@ main:has(>section[data-panel="0"]:not([hidden])) .stat b{font-size:19px}
 .quick-frame .glass-action strong{font-size:clamp(12px,4cqw,30px);white-space:nowrap}
 .quick-frame .glass-auto strong{font-size:clamp(12px,4cqw,22px)}
 .quick-frame .glass-auto span{font-size:16px;line-height:1.1}
-.quick-frame .glass-inspect strong{font-size:clamp(12px,4cqw,22px)}
+
 
 .rows.waterfall .inspect-trigger{cursor:zoom-in}
 
