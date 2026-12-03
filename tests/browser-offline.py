@@ -198,30 +198,30 @@ with sync_playwright() as p:
     page.locator('[data-stage="2"]').click();page.locator('#review-confirm').uncheck();page.locator('[data-stage="3"]').click()
     assert page.locator('#ai-review-gate').is_visible()
     assert page.locator('#ai-filter-label').is_hidden()
-    assert page.locator('#grade-model-preset').input_value()=='x-ai/grok-4.1-fast'
+    assert page.locator('#grade-model-preset').input_value()=='google/gemini-3.1-flash-lite'
     page.locator('input[name=model-choice][value="openai/gpt-4o"]').check()
     assert page.locator('#grade-models').input_value()=='openai/gpt-4o'
-    assert page.locator('#grade-model-preset option').count()==10
+    assert page.locator('#grade-model-preset option').count()==22
     assert page.locator('#grade-model-preset option[value="custom"]').count()==0
     assert page.locator('#grade-models').get_attribute('type')=='hidden'
-    assert page.locator('.model-card').count()==10
+    assert page.locator('.model-card').count()==22
     model_box=page.locator('.model-selector').bounding_box();caption_box=page.locator('#caption-permissions').bounding_box()
     assert caption_box['x']>=model_box['x']+model_box['width']-1,(model_box,caption_box)
     assert abs(caption_box['y']-model_box['y'])<30,(model_box,caption_box)
-    assert page.locator('.cost-low').count()==6
-    assert page.locator('.cost-medium').count()==2
-    assert page.locator('.cost-high').count()==2
-    for model in ['google/gemini-3.1-flash-lite','qwen/qwen3.8-flash','qwen/qwen4-max','openai/gpt-4.1-mini','qwen/qwen3-vl-32b-instruct','mistralai/mistral-small-3.2-24b-instruct','anthropic/claude-haiku-4.5','anthropic/claude-sonnet-4.6']:
+    assert page.locator('.cost-low').count()==9
+    assert page.locator('.cost-medium').count()==7
+    assert page.locator('.cost-high').count()==6
+    for model in ["google/gemini-3.1-flash-lite","google/gemini-3.5-flash-lite","google/gemini-3.8-flash","x-ai/grok-4.1-fast","x-ai/grok-4.20","x-ai/grok-4.6","x-ai/grok-4.7","qwen/qwen3-vl-32b-instruct","qwen/qwen3.8-flash","qwen/qwen3.8-omni-flash","qwen/qwen3.8-27b","qwen/qwen4-max","openai/gpt-4o","openai/gpt-4.1-mini","openai/gpt-6-luna","openai/gpt-6.2-sol","anthropic/claude-haiku-4.5","anthropic/claude-haiku-5.5","anthropic/claude-sonnet-4.6","anthropic/claude-sonnet-5.5","mistralai/mistral-small-3.2-24b-instruct","mistralai/mistral-small-2603"]:
         page.locator('input[name=model-choice][value="'+model+'"]').check()
         assert page.locator('#grade-models').input_value()==model
     page.locator('#grade-nsfw').check()
-    assert page.locator('#grade-model-preset option:disabled').count()==10
+    assert page.locator('#grade-model-preset option:disabled').count()==22
     assert page.locator('#grade-prepare').is_disabled()
     assert page.locator('#mature-model-note').is_visible()
-    assert page.locator('#model-cards input:disabled').count()==10
+    assert page.locator('#model-cards input:disabled').count()==22
     page.locator('#grade-nsfw').uncheck()
     assert page.locator('#grade-model-preset option:disabled').count()==0
-    assert page.locator('#grade-model-preset').input_value()=='anthropic/claude-sonnet-4.6'
+    assert page.locator('#grade-model-preset').input_value()=='mistralai/mistral-small-2603'
     page.locator('input[name=model-choice][value="x-ai/grok-4.1-fast"]').check()
     assert page.locator('#caption-permissions input[type=radio]').count()==3
     page.locator('input[name=caption-permission][value=edit]').check();assert page.locator('#grade-caption-mode').input_value()=='edit'
