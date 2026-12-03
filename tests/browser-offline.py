@@ -76,7 +76,7 @@ with sync_playwright() as p:
     page.locator('#inspect-next').click();assert page.locator('#inspect-image').get_attribute('alt')=='02-bird-copy.png'
     assert enlarged_check.is_checked()==before[1]
     enlarged_check.set_checked(not before[1]);assert page.locator('#inspect-dialog').is_visible()
-    page.keyboard.press('ArrowLeft');assert page.locator('#inspect-image').get_attribute('alt')=='01-bird.png'
+    page.keyboard.press('q');assert page.locator('#inspect-image').get_attribute('alt')=='01-bird.png'
     assert enlarged_check.is_checked()==before[0]
     page.locator('#inspect-next').click();assert enlarged_check.is_checked()!=before[1]
     enlarged_check.set_checked(before[1]);page.locator('#inspect-image').click();assert not page.locator('#inspect-dialog').is_visible()
@@ -190,13 +190,13 @@ with sync_playwright() as p:
     assert third.evaluate('(n)=>n===document.activeElement')
     page.keyboard.press('s');assert third.locator('.decision-status').count()==0
     page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
-    page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('ArrowRight');assert page.locator('.tile').filter(has_text='02-bird-copy.png').evaluate('(n)=>n===document.activeElement')
+    page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('e');assert page.locator('.tile').filter(has_text='02-bird-copy.png').evaluate('(n)=>n===document.activeElement')
     page.screenshot(path=str(root/'dataset-preflight-review-preview.png'),full_page=True)
     page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'dataset-preflight-mobile-preview.png'),full_page=True);page.set_viewport_size({'width':1360,'height':1080})
     # Shared review state, quick overlays, waterfall selection and menu.
     page.locator('[data-view="quick"]').click();assert page.locator('#quick-frame').is_visible()
-    assert '↓ / S Skip' in page.locator('#view-hint').inner_text()
-    assert '↑ Inspect' in page.locator('#view-hint').inner_text()
+    assert 'S / ↓ Skip' in page.locator('#view-hint').inner_text()
+    assert 'W / ↑ Inspect' in page.locator('#view-hint').inner_text()
     page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     frame=page.locator('#quick-frame');frame.scroll_into_view_if_needed();bounds=frame.bounding_box();left=frame.locator('[data-quick="poor"]');right=frame.locator('[data-quick="keep"]');bottom=frame.locator('[data-quick="auto"]')
@@ -215,16 +215,16 @@ with sync_playwright() as p:
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='keep'
     page.evaluate('()=>{window.confirm=window.savedConfirm}')
-    page.keyboard.press('ArrowRight');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
-    page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
-    page.keyboard.press('ArrowDown');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
+    page.keyboard.press('d');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
+    page.keyboard.press('a');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    page.keyboard.press('s');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
     page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true'
     page.locator('[data-view="waterfall"]').click();assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
     page.locator('#selection-clear').click() if page.locator('#selection-clear').is_visible() else None
     assert page.locator('#selected-actions').is_hidden()
-    assert 'K Keep' in page.locator('#view-hint').inner_text() and 'S Clear mark' in page.locator('#view-hint').inner_text()
+    assert 'D Keep' in page.locator('#view-hint').inner_text() and 'S Clear mark' in page.locator('#view-hint').inner_text()
     page.locator('.tile[data-id="3"] img').click()
     assert page.locator('#inspect-dialog.waterfall-inspect').is_visible()
     assert page.locator('#inspect-image').get_attribute('alt')=='03-stripes.png'
@@ -253,7 +253,7 @@ with sync_playwright() as p:
     page.locator('#image-menu').get_by_role('menuitem',name='Remove from dataset').click();assert page.locator('.tile[data-id="3"].poor').count()==1;assert page.locator('.tile[data-id="4"].poor').count()==1
     page.locator('#undo-review').click();assert page.locator('.tile[data-id="3"].poor').count()==0;assert page.locator('.tile[data-id="4"].poor').count()==0
     page.locator('.tile[data-id="3"] img').click()
-    page.keyboard.press('k');assert not page.locator('#inspect-dialog').is_visible()
+    page.keyboard.press('d');assert not page.locator('#inspect-dialog').is_visible()
     assert page.locator('.tile[data-id="3"].protected').count()==1
     page.keyboard.press('Control+z');assert page.locator('.tile[data-id="3"].protected').count()==0
     page.screenshot(path=str(root/'dataset-preflight-waterfall-preview.png'),full_page=True)
