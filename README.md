@@ -1,3 +1,7 @@
+## 0.10.13 — independent follow-up billing repair
+
+An ambiguous `workflowId: failed` response is not a known workflow or proof of zero charge. Unless the host supplies the documented `daily-limit-exceeded` code, keep the attempt unresolved with unknown spend, retain its idempotency key, do not poll the sentinel, and block new paid requests. Old reports containing this sentinel are restored conservatively. A real workflow with missing settlement stays recoverable and cannot produce a selection until a reported terminal cost exists. The diagnostic requires explicit acceptance of variable billing and reconciliation of prior requests. No actual provider delivery has been verified. Continue to hold paid use until the updated implementation is independently checked.
+
 ## 0.10.12 scoring revision
 
 The v9 scoring rule rejects explicit missing-image contradictions, distinguishes caption-only mismatches from poor visual quality, and flags very low visual scores even without a coded defect. Older v7/v8 evidence stays historical and cannot qualify as current v9 assessment. Gemini is the initial model selection; availability remains unverified.
