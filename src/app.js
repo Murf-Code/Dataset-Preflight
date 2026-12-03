@@ -149,7 +149,7 @@ const captionSelect=$('grade-caption-mode'),captionPermissions=$('caption-permis
 // Rating changes never select another provider or submit a request.
 const modelPreset=$('grade-model-preset'),modelIds=$('grade-models'),matureToggle=$('grade-nsfw');
 const modelCards=$('model-cards');
-for(const model of MODEL_PRESETS){
+for(const model of MODEL_PRESETS.filter(m=>!m.legacy)){
  const option=document.createElement('option');option.value=model.id;option.textContent=model.name;modelPreset.append(option);
  const card=el('label',null,'model-card'),radio=el('input');radio.type='radio';radio.name='model-choice';radio.value=model.id;
  const copy=el('span',null,'model-copy');copy.append(el('strong',model.name),el('small',model.use));
