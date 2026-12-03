@@ -39,9 +39,9 @@ test('Quick Review Delete and Ctrl+Delete act on the active image and advance',(
  for(const ctrl of [false,true])assert.deepEqual(run({view:'quick',picked:['1'],quick:'2',ctrl}),[['advance','2','poor']]);
  assert.deepEqual(run({view:'quick',picked:['1'],ctrl:true}),[]);
 });
-test('Inspect decisions advance the current Quick Review image only',()=>{
+test('Inspect decisions update only the inspected image without advancing Quick Review',()=>{
  for(const [key,value] of [['d','keep'],['Delete','poor'],['Backspace','auto'],['s','auto']]){
-  assert.deepEqual(run({view:'quick',quick:'2',inspect:true,key}),[['close'],['advance','2',value]]);
+  assert.deepEqual(run({view:'quick',quick:'2',inspect:true,key}),[['close'],['apply',['2'],value]]);
   assert.deepEqual(run({view:'waterfall',quick:'2',inspect:true,key}),[['close'],['apply',['2'],value]]);
  }
  assert.deepEqual(run({view:'quick',quick:'1',inspect:true,key:'d'}),[['close'],['apply',['2'],'keep']]);

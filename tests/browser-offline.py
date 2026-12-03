@@ -201,7 +201,7 @@ with sync_playwright() as p:
     assert 'W / ↑ Inspect' in page.locator('#view-hint').inner_text()
     page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
-    # Stale rail selection must not override the active image; inspect Skip advances.
+    # Stale rail selection must not override the active image; inspect decisions stay on that image.
     page.locator('.rail-image[data-image-id="3"]').click(modifiers=['Control'])
     page.keyboard.press('Control+Delete')
     assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
@@ -209,11 +209,30 @@ with sync_playwright() as p:
     assert page.locator('.rail-image[data-image-id="3"]').get_attribute('data-review-state')=='untouched'
     page.keyboard.press('Control+z')
     page.keyboard.press('w');assert page.locator('#inspect-dialog').is_visible()
-    page.locator('#inspect-skip').click()
-    assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
-    page.keyboard.press('Control+z')
+    page.locator('#inspect-remove').click()
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert page.locator('#quick-state').inner_text()=='REMOVED'
+    assert page.locator('#quick-frame').get_attribute('data-review-state')=='poor'
+    assert page.locator('[data-quick="poor"]').get_attribute('aria-pressed')=='true'
+    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
     page.locator('[data-view="waterfall"]').click()
+    assert page.locator('.tile[data-id="1"] .decision-status').inner_text()=='REMOVED'
+    page.locator('[data-view="quick"]').click()
+    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert page.locator('#quick-state').inner_text()=='REMOVED'
+    page.keyboard.press('w');page.locator('#inspect-skip').click()
+    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert page.locator('#quick-state').inner_text()==''
+    assert page.locator('#quick-frame').get_attribute('data-review-state')=='untouched'
+    page.locator('[data-view="waterfall"]').click()
+    assert page.locator('.tile[data-id="1"] .decision-status').count()==0
+    page.locator('[data-view="quick"]').click()
+    page.keyboard.press('w');page.locator('#inspect-keep-action').click()
+    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert page.locator('#quick-state').inner_text()=='KEEP'
+    assert page.locator('[data-quick="keep"]').get_attribute('aria-pressed')=='true'
+    page.locator('[data-view="waterfall"]').click()
+    assert page.locator('.tile[data-id="1"] .decision-status').inner_text()=='KEEP'
     if page.locator('#selection-clear').is_visible(): page.locator('#selection-clear').click()
     before=page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")
     page.locator('[data-view="waterfall"]').focus()
