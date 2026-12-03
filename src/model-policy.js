@@ -4,6 +4,7 @@
 export const MODEL_PRESETS = Object.freeze([
  {id:'x-ai/grok-4.20',name:'Grok 4.20',use:'Vision · Civitai untested',cost:'Medium',mature:'unverified'},
  {id:'x-ai/grok-4.7',name:'Grok 4.7',use:'Newer vision · Civitai untested',cost:'High',mature:'unverified'},
+ {id:'google/gemini-3.5-flash-lite',name:'Gemini 3.5 Flash Lite',use:'Newer budget vision · Civitai untested',cost:'Low',mature:'unverified'},
  {id:'google/gemini-3.8-flash',name:'Gemini 3.8 Flash',use:'Newer Flash · Civitai untested',cost:'Medium',mature:'unverified'},
  {id:'qwen/qwen3.8-omni-flash',name:'Qwen3.8 Omni Flash',use:'Multimodal · Civitai untested',cost:'Low',mature:'unverified'},
  {id:'qwen/qwen3.8-27b',name:'Qwen3.8 27B',use:'Vision-language · Civitai untested',cost:'Medium',mature:'unverified'},
