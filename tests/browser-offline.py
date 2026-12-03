@@ -151,6 +151,19 @@ with sync_playwright() as p:
     tile=page.locator('.tile').filter(has_text='01-bird.png');tile.locator('.glass-keep').click();assert tile.locator('.glass-keep').get_attribute('aria-pressed')=='true'
     page.locator('[data-filter="captions"]').click();assert page.locator('.tile').count()==1
     assert page.locator('[data-stage="3"]').is_enabled()
+    # Secondary AI navigation preserves local decisions and requires separate consent.
+    skip_ai=page.locator('#skip-to-ai')
+    assert skip_ai.is_visible() and skip_ai.is_enabled()
+    before_skip=page.locator('#stats .stat b').all_text_contents()
+    skip_ai.click()
+    assert page.locator('[data-panel="3"]').is_visible()
+    assert skip_ai.is_hidden()
+    assert page.locator('#ai-review-gate').is_visible()
+    assert not page.locator('#grade-consent').is_checked()
+    assert page.locator('#grade-prepare').is_disabled()
+    assert page.locator('#stats .stat b').all_text_contents()==before_skip
+    page.locator('[data-stage="2"]').click()
+    assert skip_ai.is_visible()
     # Jump forward and back through the numbered circles without approving spend.
     page.locator('[data-stage="4"] .step-num').click();assert page.locator('[data-panel="4"]').is_visible()
     assert page.locator('[data-stage="4"]').get_attribute('aria-current')=='step'
