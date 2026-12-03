@@ -97,6 +97,8 @@ with sync_playwright() as p:
     page.locator('[data-stage="1"]').click();page.locator('.dupe-item img').first.click(button='right',force=True);assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert not page.locator('#image-menu').is_visible()
     # Both bulk buttons apply identical current choices without requiring native dialogs; undo is atomic.
     bulk=page.locator('[data-dupe-bulk]');assert bulk.count()==2
+    top_continue=page.locator('#dupe-continue-top')
+    assert top_continue.is_hidden()
     assert bulk.first.inner_text()=='Remove all selected images (1)'
     group=page.locator('.dupe-group').first;checks=group.locator('input[type=checkbox]')
     checks.nth(0).check();assert 'Leave at least one' in page.locator('#dupe-bulk-count').inner_text()
@@ -105,7 +107,9 @@ with sync_playwright() as p:
     page.locator('[data-stage="0"]').click();page.locator('[data-stage="1"]').click();assert checks.evaluate_all('(els)=>els.map(e=>e.checked)')==before
     page.evaluate("()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}") # emulates sandbox-suppressed confirm
     bulk.last.click();assert page.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text();assert 'resolved' in group.inner_text();assert checks.first.is_disabled();assert bulk.last.is_disabled();assert page.locator('#dupe-undo').is_visible();assert page.locator('[data-dupe-undo]').last.is_visible()
+    assert top_continue.is_visible() and top_continue.is_enabled()
     page.locator('[data-dupe-undo]').last.click();assert checks.count()==2
+    assert top_continue.is_hidden()
     bulk.first.click();assert page.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text()
     page.evaluate("()=>{window.confirm=window.savedConfirm}")
     page.locator('#dupe-undo').click();assert checks.nth(1).is_enabled();assert bulk.first.is_enabled()
@@ -119,7 +123,7 @@ with sync_playwright() as p:
     page.mouse.move(1,1);page.wait_for_timeout(250);assert ordinary.evaluate("b=>getComputedStyle(b,'::after').opacity")=='0'
     bulk.first.scroll_into_view_if_needed();page.screenshot(path=str(root/'dataset-preflight-duplicates-0.9.5.png'),full_page=True)
     page.locator('.dupe-group').first.get_by_role('button',name='Remove selected images',exact=True).click();assert group.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text();assert group.get_by_role('button',name='↶ Undo').is_visible()
-    page.locator('[data-stage="2"]').click();assert page.locator('.tile.poor').count()==0
+    top_continue.click();assert page.locator('[data-panel="2"]').is_visible();assert page.locator('.tile.poor').count()==0
     # Resolved duplicates clear the badge and duplicate filter; unrelated caption issues survive.
     page.locator('[data-filter="all"]').click()
     assert page.locator('.tile .duplicate-label').count()==0
