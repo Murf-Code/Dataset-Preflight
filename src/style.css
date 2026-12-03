@@ -116,16 +116,16 @@ main:has(>section[data-panel="0"]:not([hidden])) .stat b{font-size:19px}
 @media(max-width:420px){.caption-inputs{grid-template-columns:1fr}}
 
 /* Manual review status is distinct from hover and multi-selection. */
-.tile[data-review-state="auto"]{border-color:#e8e8e8}
+
 .decision-status{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;margin:7px 0 3px;color:var(--muted)}
 .tile[data-review-state="keep"] .decision-status,.rail-image[data-review-state="keep"] .rail-decision,#quick-state[data-review-state="keep"]{color:var(--accent)}
 .tile[data-review-state="poor"] .decision-status,.rail-image[data-review-state="poor"] .rail-decision,#quick-state[data-review-state="poor"]{color:var(--danger)}
 .tile[data-review-state="auto"] .decision-status,.rail-image[data-review-state="auto"] .rail-decision,#quick-state[data-review-state="auto"]{color:#f2f2f2}
 .tile[data-review-state="untouched"] .decision-status,.rail-image[data-review-state="untouched"] .rail-decision,#quick-state[data-review-state="untouched"]{color:#a1a1a1}
 .tile:not([data-review-state="untouched"]) .decision-status::before{content:'✓ ';}
-.rail-image[data-review-state="auto"]{border-color:#e8e8e8}
+
 .rail-decision{font-size:9px;font-weight:800;letter-spacing:.03em;white-space:normal}
-.quick-frame[data-review-state="auto"]{outline:2px solid #e8e8e8;outline-offset:-2px}
+
 .quick-frame[data-review-state="keep"]{outline:2px solid var(--accent);outline-offset:-2px}
 .quick-frame[data-review-state="poor"]{outline:2px solid var(--danger);outline-offset:-2px}
 
@@ -148,3 +148,9 @@ main:has(>section[data-panel="0"]:not([hidden])) .stat b{font-size:19px}
 .selected-actions{position:fixed;z-index:20;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;width:max-content;max-width:calc(100% - 24px);padding:8px;background:#191919f5;border:1px solid #555;border-radius:12px;box-shadow:0 6px 24px #0008}
 .selected-actions #selection-count{white-space:nowrap;color:var(--ink)}
 .selected-actions #selection-clear{padding:7px 11px}
+
+/* Waterfall has three action zones; the central gap still opens the full image. */
+.tile-glass-frame .glass-poor,.tile-glass-frame .glass-keep{top:0;height:75%}
+.tile-glass-frame .glass-inspect{top:auto;bottom:0;height:25%;width:100%;flex-direction:column;gap:2px}
+.inspect-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:8px 0 0;flex:none}
+.inspect-actions button{min-width:90px}

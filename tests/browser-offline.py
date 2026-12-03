@@ -188,7 +188,7 @@ with sync_playwright() as p:
     page.locator('#thumb-size').select_option('standard')
     third=page.locator('.tile').filter(has_text='03-stripes.png');third.focus();page.keyboard.press('p');assert third.locator('.glass-poor').get_attribute('aria-pressed')=='true'
     assert third.evaluate('(n)=>n===document.activeElement')
-    page.keyboard.press('u');assert third.locator('.glass-auto').get_attribute('aria-pressed')=='true'
+    page.keyboard.press('s');assert third.locator('.decision-status').count()==0
     page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('ArrowRight');assert page.locator('.tile').filter(has_text='02-bird-copy.png').evaluate('(n)=>n===document.activeElement')
     page.screenshot(path=str(root/'dataset-preflight-review-preview.png'),full_page=True)
@@ -273,9 +273,9 @@ with sync_playwright() as p:
         assert len([n for n in z.namelist() if n.endswith('.png')])==4
         assert z.read('Keep/01-bird.png')==im
         assert z.read('Keep/01-bird.txt')==b'gold bird, side view, illustration'
-        assert z.read('Undecided/04-pattern.txt')==b'abstract, striped, design'
+        assert z.read('Unselected/04-pattern.txt')==b'abstract, striped, design'
         report=json.loads(z.read('Reports/preflight-report.json'));assert len(report['items'])==4
-        assert {x['category'] for x in report['items']}=={'Keep','Removed','Undecided'}
+        assert {x['category'] for x in report['items']}=={'Keep','Removed','Unselected'}
     # Two distinct exact-match groups; both bulk buttons must remove only checked copies
     # even when native confirm always returns false (as in a sandbox without allow-modals).
     page.locator('[data-stage="0"]').click()
@@ -301,16 +301,17 @@ with sync_playwright() as p:
     page.locator('[data-stage="2"]').click();page.locator('[data-view="waterfall"]').click();page.locator('[data-filter="all"]').click()
     assert page.locator('.tile .glass-inspect').count()==4
     tile=page.locator('.tile[data-id="1"]');frame=tile.locator('.tile-glass-frame').bounding_box();top=tile.locator('.glass-inspect').bounding_box()
-    assert abs(top['height']/frame['height']-.15)<.015
+    assert abs(top['height']/frame['height']-.25)<.015
     assert tile.get_attribute('data-review-state')=='untouched'
-    tile.locator('.glass-auto').click();assert tile.get_attribute('data-review-state')=='auto';assert tile.locator('.decision-status').inner_text()=='UNDECIDED'
-    assert tile.locator('.glass-auto').get_attribute('aria-pressed')=='true'
-    page.locator('#undo-review').click();assert tile.get_attribute('data-review-state')=='untouched'
+    tile.locator('.glass-inspect').click();assert page.locator('#inspect-actions').is_visible()
+    page.locator('#inspect-skip').click();assert tile.get_attribute('data-review-state')=='untouched'
+    assert tile.locator('.decision-status').count()==0
+    assert tile.locator('.glass-action').count()==3
     tile.locator('.glass-keep').click();assert tile.evaluate("e=>e.classList.contains('protected')")
     assert tile.locator('.decision-status').inner_text()=='KEEP'
     tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='poor';assert tile.locator('.decision-status').inner_text()=='REMOVED'
     tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='keep'
-    tile.locator('.glass-auto').click();assert tile.get_attribute('data-review-state')=='auto'
+    tile.locator('.glass-inspect').click();page.locator('#inspect-skip').click();assert tile.get_attribute('data-review-state')=='untouched';assert tile.locator('.decision-status').count()==0
     page.locator('#undo-review').click();assert tile.get_attribute('data-review-state')=='keep'
     page.locator('.tile[data-id="2"] .glass-poor').click()
     page.locator('#filter').select_option('keep');assert page.locator('#remove-all').is_disabled()
@@ -342,7 +343,7 @@ with sync_playwright() as p:
                 img.scroll_into_view_if_needed()
                 img.evaluate('e=>e.decode()')
             actions=page.locator('.tile .glass-action')
-            assert actions.count()==20
+            assert actions.count()==15
             assert not actions.evaluate_all(geometry),(width,height,size,actions.evaluate_all(geometry))
         page.locator('[data-view="quick"]').click()
         for i in range(1,6):
