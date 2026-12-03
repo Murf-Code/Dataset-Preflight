@@ -1,3 +1,7 @@
+## 0.10.12 scoring revision
+
+The v9 scoring rule rejects explicit missing-image contradictions, distinguishes caption-only mismatches from poor visual quality, and flags very low visual scores even without a coded defect. Older v7/v8 evidence stays historical and cannot qualify as current v9 assessment. Gemini is the initial model selection; availability remains unverified.
+
 ## AI repair and vision diagnostic (0.10.12)
 
 Normal paid grading is gated on a successful synthetic vision test for every selected model in the current tab. The test generates a randomized code and two colored shapes; expected answers are not sent in the text prompt, and the synthetic result cannot select dataset images. Every submission requires explicit reservation approval. No NSFW bypass or automatic retry. A minimal local transaction journal preserves unresolved payment identity across resets/reloads on the same origin; browser storage and cross-tab Web Locks are required for paid requests. Known workflow IDs can be polled read-only. Unknown IDs require Civitai history reconciliation; clearing storage or changing origin/browser removes the guard. No private media URLs, image bytes or captions are written to this journal. Keep regular report exports. A passed test establishes only perception of that synthetic image, not universal delivery or grading accuracy. Hold broad paid review until independent audit and live validation.
