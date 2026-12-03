@@ -1,7 +1,7 @@
 {
   "$schema": "https://civitai.com/schemas/app-block/v1.json",
   "blockId": "dataset-preflight",
-  "version": "0.10.17",
+  "version": "0.10.18",
   "name": "Dataset Preflight",
   "tagline": "Review dataset quality and training-data selection locally",
   "scopes": [
