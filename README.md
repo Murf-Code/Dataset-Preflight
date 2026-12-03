@@ -1,3 +1,12 @@
+# v0.10.7 — Balanced model selector and simpler AI review
+
+- Added Claude Sonnet 4.6 (`anthropic/claude-sonnet-4.6`) as a second High-cost vision candidate, making ten model cards. OpenRouter lists image input and text output; Civitai access and Buzz pricing remain unverified. NSFW compatibility remains unverified.
+
+- Removed the maximum-images field: all eligible Undecided images enter the queue automatically, with the 1,000-request safety limit and explicit per-call approvals unchanged.
+- Shortened descriptions, enlarged headings, moved navigation into the title row, and removed duplicate eligibility copy. Stop, report and recovery actions appear when relevant.
+- Removed user-facing price and reservation controls; each real quote still needs explicit approval. Internal reservation 5 Buzz, per-call safety ceiling 250 Buzz; manifest declares 250 Buzz. Live prices and behavior remain unverified.
+- AI eligible count excludes Keep, Remove and unreadable images. Duplicates removed counts the actual repeated tag entries removed at import, not caption files.
+
 # v0.10.6 — Curated AI models and clear paid review
 
 - Caption/Tag Handling cards appear next to model selection on desktop and immediately below on narrow screens.

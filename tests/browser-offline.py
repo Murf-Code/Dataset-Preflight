@@ -40,14 +40,14 @@ with sync_playwright() as p:
     # Exercise the new drop target, including the data-transfer file fallback.
     page.evaluate('''files=>{const dt=new DataTransfer();for(const f of files)dt.items.add(new File([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],f.name,{type:f.mime}));const target=document.querySelector('#upload-dropzone');target.dispatchEvent(new DragEvent('dragenter',{dataTransfer:dt,bubbles:true,cancelable:true}));if(!target.classList.contains('dragging'))throw Error('Drop highlight missing');target.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}''',[dict(name=n,mime=m,data=base64.b64encode(b).decode()) for n,m,b in files]);page.wait_for_function("document.querySelector('#status').textContent.includes('Loaded 4 images')")
     assert not page.locator('#upload-dropzone').evaluate("e=>e.classList.contains('dragging')")
-    assert '0\nRepeated tags' in page.locator('#caption-audit-stats').inner_text();assert 'Cleaned repeated tags in 1 imported caption' in page.locator('#auto-clean-status').inner_text()
+    assert '1\nDuplicates removed' in page.locator('#caption-audit-stats').inner_text();assert '1 repeated tag removed' in page.locator('#auto-clean-status').inner_text()
     page.locator('#trigger-word').fill('gold bird');page.locator('#trigger-word').press('Tab')
     assert '3\nMissing trigger' in page.locator('#caption-audit-stats').inner_text()
     page.locator('#audit-review').click();assert page.locator('[data-panel="2"]').is_visible();assert page.locator('#filter').input_value()=='captions';assert page.locator('.tile').count()==3
     page.locator('[data-stage="0"]').click();page.locator('#trigger-word').fill('');page.locator('#trigger-word').press('Tab')
-    assert '0\nRepeated tags' in page.locator('#caption-audit-stats').inner_text()
+    assert '1\nDuplicates removed' in page.locator('#caption-audit-stats').inner_text()
     page.screenshot(path=str(root/'dataset-preflight-caption-preview.png'),full_page=True)
-    page.locator('[data-stage="3"]').click();assert page.locator('#grade-plan-preview').inner_text().startswith('4 eligible · 4 planned images · 4 requests');assert not page.locator('#grade-repeat').is_visible();page.locator('.advanced-grading summary').click();assert page.locator('#grade-repeat').is_visible();page.locator('#grade-repeat').fill('2');page.locator('#grade-repeat').press('Tab');assert '8 requests' in page.locator('#grade-plan-preview').inner_text();page.locator('#grade-repeat').fill('1');page.locator('#grade-repeat').press('Tab');page.locator('.advanced-grading summary').click()
+    page.locator('[data-stage="3"]').click();assert page.locator('#grade-plan-preview').inner_text().startswith('4 images ready for AI review');assert page.locator('#grade-repeat,#grade-limit,#grade-maxquote,#grade-reservation').count()==0
     page.screenshot(path=str(root/'dataset-preflight-settings-preview.png'),full_page=True)
     page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
     page.locator('[data-stage="1"]').click();assert page.locator('.dupe-group').count()>=1
@@ -139,27 +139,27 @@ with sync_playwright() as p:
     assert page.locator('#grade-model-preset').input_value()=='x-ai/grok-4.1-fast'
     page.locator('input[name=model-choice][value="openai/gpt-4o"]').check()
     assert page.locator('#grade-models').input_value()=='openai/gpt-4o'
-    assert page.locator('#grade-model-preset option').count()==9
+    assert page.locator('#grade-model-preset option').count()==10
     assert page.locator('#grade-model-preset option[value="custom"]').count()==0
     assert page.locator('#grade-models').get_attribute('type')=='hidden'
-    assert page.locator('.model-card').count()==9
+    assert page.locator('.model-card').count()==10
     model_box=page.locator('.model-selector').bounding_box();caption_box=page.locator('#caption-permissions').bounding_box()
     assert caption_box['x']>=model_box['x']+model_box['width']-1,(model_box,caption_box)
     assert abs(caption_box['y']-model_box['y'])<30,(model_box,caption_box)
     assert page.locator('.cost-low').count()==6
     assert page.locator('.cost-medium').count()==2
-    assert page.locator('.cost-high').count()==1
-    for model in ['google/gemini-3.1-flash-lite','qwen/qwen3.8-flash','qwen/qwen4-max','openai/gpt-4.1-mini','qwen/qwen3-vl-32b-instruct','mistralai/mistral-small-3.2-24b-instruct','anthropic/claude-haiku-4.5']:
+    assert page.locator('.cost-high').count()==2
+    for model in ['google/gemini-3.1-flash-lite','qwen/qwen3.8-flash','qwen/qwen4-max','openai/gpt-4.1-mini','qwen/qwen3-vl-32b-instruct','mistralai/mistral-small-3.2-24b-instruct','anthropic/claude-haiku-4.5','anthropic/claude-sonnet-4.6']:
         page.locator('input[name=model-choice][value="'+model+'"]').check()
         assert page.locator('#grade-models').input_value()==model
     page.locator('#grade-nsfw').check()
-    assert page.locator('#grade-model-preset option:disabled').count()==9
+    assert page.locator('#grade-model-preset option:disabled').count()==10
     assert page.locator('#grade-prepare').is_disabled()
     assert page.locator('#mature-model-note').is_visible()
-    assert page.locator('#model-cards input:disabled').count()==9
+    assert page.locator('#model-cards input:disabled').count()==10
     page.locator('#grade-nsfw').uncheck()
     assert page.locator('#grade-model-preset option:disabled').count()==0
-    assert page.locator('#grade-model-preset').input_value()=='anthropic/claude-haiku-4.5'
+    assert page.locator('#grade-model-preset').input_value()=='anthropic/claude-sonnet-4.6'
     page.locator('input[name=model-choice][value="x-ai/grok-4.1-fast"]').check()
     assert page.locator('#caption-permissions input[type=radio]').count()==3
     page.locator('input[name=caption-permission][value=edit]').check();assert page.locator('#grade-caption-mode').input_value()=='edit'
@@ -169,6 +169,7 @@ with sync_playwright() as p:
     page.locator('[data-stage="2"] .step-num').click();assert page.locator('[data-panel="2"]').is_visible()
     page.locator('[data-filter="all"]').click()
     assert page.locator('.tile.protected').count()==1
+    assert int(page.locator('.stat').filter(has_text='AI eligible').locator('b').inner_text())==page.locator('.tile:not(.protected):not(.poor)').count()
     assert page.locator('[data-panel="2"] h2').inner_text()=='WHAT MAKES THE CUT.'
     assert page.locator('.pipeline .complete').count()<4 # visiting a stage is not completing it
     page.locator('#thumb-size').select_option('large');assert page.locator('#rows').get_attribute('data-size')=='large'
