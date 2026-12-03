@@ -393,6 +393,10 @@ with sync_playwright() as p:
     assert tile.locator('.decision-status').count()==0
     assert tile.locator('.glass-action').count()==3
     tile.locator('.glass-keep').click();assert tile.evaluate("e=>e.classList.contains('protected')")
+    tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='untouched'
+    tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='poor'
+    tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='untouched'
+    tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='keep'
     assert tile.locator('.decision-status').inner_text()=='KEEP'
     tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='poor';assert tile.locator('.decision-status').inner_text()=='REMOVED'
     tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='keep'
@@ -406,6 +410,14 @@ with sync_playwright() as p:
     assert page.locator('#remove-all').inner_text()=='Remove all (2)'
     page.locator('#remove-all').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==3
     page.locator('#undo-review').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==1
+    page.locator('#filter').select_option('keep')
+    assert page.locator('#clear-all-marks').inner_text()=='Clear all marks (2)'
+    page.locator('#clear-all-marks').click()
+    assert page.locator('#clear-all-marks').is_disabled()
+    page.locator('#filter').select_option('all')
+    assert page.locator('.tile.protected,.tile.poor').count()==0
+    page.locator('#undo-review').click()
+    assert page.locator('.tile.protected').count()==1 and page.locator('.tile.poor').count()==1
     # Extreme aspect ratios must never clip an action label or its arrow.
     page.locator('[data-stage="0"]').click()
     page.evaluate("()=>{window.confirm=()=>true}")

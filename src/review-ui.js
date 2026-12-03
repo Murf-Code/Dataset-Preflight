@@ -11,3 +11,7 @@ export function decisionChanges(rows,ids,value){if(!['keep','poor','auto'].inclu
 
 // Duplicate cleanup exclusions stay out of ordinary review, but remain recoverable in explicit audit filters.
 export function visibleInReview(row,filter){return !(row.duplicateRemoved===true&&['poor','exclude'].includes(row.decision))||['poor','duplicate-images'].includes(filter)}
+
+// Single-image review controls toggle an already active mark; bulk actions stay explicit.
+export function toggledDecision(row,value){return (value==='keep'&&row?.decision==='keep'||value==='poor'&&['poor','exclude'].includes(row?.decision))?'auto':value}
+export function clearReviewTargets(rows){return rows.filter(r=>!r.duplicateRemoved&&['keep','poor','exclude'].includes(r.decision)).map(r=>r.id)}
