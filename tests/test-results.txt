@@ -1,0 +1,530 @@
+
+> dataset-preflight@0.10.4 test
+> node --test
+
+TAP version 13
+# Subtest: refusal reason is shown and never scored
+ok 1 - refusal reason is shown and never scored
+  ---
+  duration_ms: 1.563056
+  type: 'test'
+  ...
+# Subtest: withheld response never displays raw text or guesses a cause
+ok 2 - withheld response never displays raw text or guesses a cause
+  ---
+  duration_ms: 0.264529
+  type: 'test'
+  ...
+# Subtest: structured ratings and invalid class consistency
+ok 3 - structured ratings and invalid class consistency
+  ---
+  duration_ms: 0.175625
+  type: 'test'
+  ...
+# Subtest: 1000 image queue, protected images excluded
+ok 4 - 1000 image queue, protected images excluded
+  ---
+  duration_ms: 3.522531
+  type: 'test'
+  ...
+# Subtest: export categories preserve explicit decisions and unresolved refusals
+ok 5 - export categories preserve explicit decisions and unresolved refusals
+  ---
+  duration_ms: 0.233952
+  type: 'test'
+  ...
+# Subtest: ZIP pair splitting, original bytes and CRC
+ok 6 - ZIP pair splitting, original bytes and CRC
+  ---
+  duration_ms: 2.213868
+  type: 'test'
+  ...
+# Subtest: complete repeated comma-delimited tags are detected regardless of case and spacing
+ok 7 - complete repeated comma-delimited tags are detected regardless of case and spacing
+  ---
+  duration_ms: 2.695384
+  type: 'test'
+  ...
+# Subtest: repeated words within a prose clause are preserved
+ok 8 - repeated words within a prose clause are preserved
+  ---
+  duration_ms: 0.120872
+  type: 'test'
+  ...
+# Subtest: trigger is optional, literal, case insensitive and respects word boundaries
+ok 9 - trigger is optional, literal, case insensitive and respects word boundaries
+  ---
+  duration_ms: 3.631845
+  type: 'test'
+  ...
+# Subtest: flags combine local caption issues without modifying text
+ok 10 - flags combine local caption issues without modifying text
+  ---
+  duration_ms: 1.43939
+  type: 'test'
+  ...
+# Subtest: outbound caption removes only literal bounded trigger occurrences
+ok 11 - outbound caption removes only literal bounded trigger occurrences
+  ---
+  duration_ms: 4.90802
+  type: 'test'
+  ...
+# Subtest: punctuated trigger-only captions and prose fragments
+ok 12 - punctuated trigger-only captions and prose fragments
+  ---
+  duration_ms: 0.189827
+  type: 'test'
+  ...
+# Subtest: automatic tag cleanup preserves distinct complete tags, first occurrence, and order
+ok 13 - automatic tag cleanup preserves distinct complete tags, first occurrence, and order
+  ---
+  duration_ms: 0.214143
+  type: 'test'
+  ...
+# Subtest: sentence-like captions, including unpunctuated clauses, are preserved
+ok 14 - sentence-like captions, including unpunctuated clauses, are preserved
+  ---
+  duration_ms: 0.23164
+  type: 'test'
+  ...
+# Subtest: style label does not prevent whole-tag dedupe
+ok 15 - style label does not prevent whole-tag dedupe
+  ---
+  duration_ms: 0.41115
+  type: 'test'
+  ...
+# Subtest: pairs nested paths
+ok 16 - pairs nested paths
+  ---
+  duration_ms: 1.737139
+  type: 'test'
+  ...
+# Subtest: duplicate paths rejected
+ok 17 - duplicate paths rejected
+  ---
+  duration_ms: 0.321555
+  type: 'test'
+  ...
+# Subtest: hash standard vector
+ok 18 - hash standard vector
+  ---
+  duration_ms: 9.08657
+  type: 'test'
+  ...
+# Subtest: flat image diagnostics
+ok 19 - flat image diagnostics
+  ---
+  duration_ms: 0.303688
+  type: 'test'
+  ...
+# Subtest: complete matching ratings
+ok 20 - complete matching ratings
+  ---
+  duration_ms: 0.256116
+  type: 'test'
+  ...
+# Subtest: changed caption rejected
+ok 21 - changed caption rejected
+  ---
+  duration_ms: 0.124207
+  type: 'test'
+  ...
+# Subtest: partial ratings rejected
+ok 22 - partial ratings rejected
+  ---
+  duration_ms: 0.239081
+  type: 'test'
+  ...
+# Subtest: CSV conversion
+ok 23 - CSV conversion
+  ---
+  duration_ms: 0.48443
+  type: 'test'
+  ...
+# Subtest: random reproducible
+ok 24 - random reproducible
+  ---
+  duration_ms: 1.34643
+  type: 'test'
+  ...
+# Subtest: manual decisions override
+ok 25 - manual decisions override
+  ---
+  duration_ms: 0.470579
+  type: 'test'
+  ...
+# Subtest: Gaussian selection requires full ratings
+ok 26 - Gaussian selection requires full ratings
+  ---
+  duration_ms: 0.296377
+  type: 'test'
+  ...
+# Subtest: Gaussian exact count and reproducibility
+ok 27 - Gaussian exact count and reproducibility
+  ---
+  duration_ms: 0.327935
+  type: 'test'
+  ...
+# Subtest: caption matching case folded; ambiguous stems and unsupported image extensions rejected
+ok 28 - caption matching case folded; ambiguous stems and unsupported image extensions rejected
+  ---
+  duration_ms: 0.33793
+  type: 'test'
+  ...
+# Subtest: mock UI quotes each model, no submission until explicit click, reuses uploaded source
+ok 29 - mock UI quotes each model, no submission until explicit click, reuses uploaded source
+  ---
+  duration_ms: 18.819683
+  type: 'test'
+  ...
+# Subtest: withheld result stops the comparison, does not submit or quote alternate model
+ok 30 - withheld result stops the comparison, does not submit or quote alternate model
+  ---
+  duration_ms: 2.979592
+  type: 'test'
+  ...
+# Subtest: expensive quote cannot be submitted
+ok 31 - expensive quote cannot be submitted
+  ---
+  duration_ms: 1.680514
+  type: 'test'
+  ...
+# Subtest: withdrawing consent clears quote
+ok 32 - withdrawing consent clears quote
+  ---
+  duration_ms: 2.527611
+  type: 'test'
+  ...
+# Subtest: unconfirmed local review blocks all uploads and quotes
+ok 33 - unconfirmed local review blocks all uploads and quotes
+  ---
+  duration_ms: 3.427347
+  type: 'test'
+  ...
+# Subtest: Poor decision after quote blocks submission even without UI invalidation
+ok 34 - Poor decision after quote blocks submission even without UI invalidation
+  ---
+  duration_ms: 1.56552
+  type: 'test'
+  ...
+# Subtest: review change invalidates queued quote and preserves no new paid submission
+ok 35 - review change invalidates queued quote and preserves no new paid submission
+  ---
+  duration_ms: 2.677417
+  type: 'test'
+  ...
+# Subtest: context changes invalidate quote and are recorded on new assessments
+ok 36 - context changes invalidate quote and are recorded on new assessments
+  ---
+  duration_ms: 4.779165
+  type: 'test'
+  ...
+# Subtest: optional trigger omitted from outbound caption without altering original, including trigger-only captions
+ok 37 - optional trigger omitted from outbound caption without altering original, including trigger-only captions
+  ---
+  duration_ms: 4.160112
+  type: 'test'
+  ...
+# Subtest: image-only mode omits captions and mode change invalidates quote
+ok 38 - image-only mode omits captions and mode change invalidates quote
+  ---
+  duration_ms: 2.112334
+  type: 'test'
+  ...
+# Subtest: edit mode requests a replacement, retains validated suggestions and never mutates the source caption
+ok 39 - edit mode requests a replacement, retains validated suggestions and never mutates the source caption
+  ---
+  duration_ms: 4.098739
+  type: 'test'
+  ...
+# Subtest: upload pending creates per-image unrated evidence without spend
+ok 40 - upload pending creates per-image unrated evidence without spend
+  ---
+  duration_ms: 1.206439
+  type: 'test'
+  ...
+# Subtest: declined upload is unrated and explicit retry before submit is allowed
+ok 41 - declined upload is unrated and explicit retry before submit is allowed
+  ---
+  duration_ms: 3.21024
+  type: 'test'
+  ...
+# Subtest: lost submit response blocks future submits and exports idempotency key
+ok 42 - lost submit response blocks future submits and exports idempotency key
+  ---
+  duration_ms: 1.355874
+  type: 'test'
+  ...
+# Subtest: lost poll response recovers known workflow by read-only poll
+ok 43 - lost poll response recovers known workflow by read-only poll
+  ---
+  duration_ms: 1507.263006
+  type: 'test'
+  ...
+# Subtest: partial multi-model grading is not complete and historical model cannot qualify
+ok 44 - partial multi-model grading is not complete and historical model cannot qualify
+  ---
+  duration_ms: 2.903528
+  type: 'test'
+  ...
+# Subtest: reservation greater than quote limit is blocked before upload
+ok 45 - reservation greater than quote limit is blocked before upload
+  ---
+  duration_ms: 0.598532
+  type: 'test'
+  ...
+# Subtest: oversized image and long caption become unrated before upload
+ok 46 - oversized image and long caption become unrated before upload
+  ---
+  duration_ms: 3.254087
+  type: 'test'
+  ...
+# Subtest: strict rating parser accepts numeric scores and deduplicates allowed defects
+ok 47 - strict rating parser accepts numeric scores and deduplicates allowed defects
+  ---
+  duration_ms: 2.839571
+  type: 'test'
+  ...
+# Subtest: refusals, malformed JSON and invalid grades never become numeric ratings
+ok 48 - refusals, malformed JSON and invalid grades never become numeric ratings
+  ---
+  duration_ms: 0.590811
+  type: 'test'
+  ...
+# Subtest: caption-free scoring requires null; with caption requires a score
+ok 49 - caption-free scoring requires null; with caption requires a score
+  ---
+  duration_ms: 0.214363
+  type: 'test'
+  ...
+# Subtest: host withheld, failed and missing results do not expose raw step outputs
+ok 50 - host withheld, failed and missing results do not expose raw step outputs
+  ---
+  duration_ms: 0.464521
+  type: 'test'
+  ...
+# Subtest: workflow contract uses a single image, caption as data and fixed rubric
+ok 51 - workflow contract uses a single image, caption as data and fixed rubric
+  ---
+  duration_ms: 0.658632
+  type: 'test'
+  ...
+# Subtest: plan uses same eligible image set for each model and repetition
+ok 52 - plan uses same eligible image set for each model and repetition
+  ---
+  duration_ms: 3.564629
+  type: 'test'
+  ...
+# Subtest: zero price allowed; missing, failed and invalid quotes rejected
+ok 53 - zero price allowed; missing, failed and invalid quotes rejected
+  ---
+  duration_ms: 0.319662
+  type: 'test'
+  ...
+# Subtest: summary measures repeated ratings without counting unrated as zero
+ok 54 - summary measures repeated ratings without counting unrated as zero
+  ---
+  duration_ms: 0.356007
+  type: 'test'
+  ...
+# Subtest: workflow bridge only resolves exact response type, origin, source and request
+ok 55 - workflow bridge only resolves exact response type, origin, source and request
+  ---
+  duration_ms: 1.589246
+  type: 'test'
+  ...
+# Subtest: optional context is omitted when blank and supplied as data when present
+ok 56 - optional context is omitted when blank and supplied as data when present
+  ---
+  duration_ms: 0.542167
+  type: 'test'
+  ...
+# Subtest: caption permissions enforced at request and response boundaries
+ok 57 - caption permissions enforced at request and response boundaries
+  ---
+  duration_ms: 0.422377
+  type: 'test'
+  ...
+# Subtest: trigger is restored once only if originally present
+ok 58 - trigger is restored once only if originally present
+  ---
+  duration_ms: 4.120863
+  type: 'test'
+  ...
+# Subtest: missing classification and incomplete Poor classification fail closed
+ok 59 - missing classification and incomplete Poor classification fail closed
+  ---
+  duration_ms: 0.238109
+  type: 'test'
+  ...
+# Subtest: untouched imported images and duplicate survivors remain eligible for AI; Keep and Remove never do
+ok 60 - untouched imported images and duplicate survivors remain eligible for AI; Keep and Remove never do
+  ---
+  duration_ms: 4.940449
+  type: 'test'
+  ...
+# Subtest: host handshake ignores untrusted origin and source
+ok 61 - host handshake ignores untrusted origin and source
+  ---
+  duration_ms: 2.034777
+  type: 'test'
+  ...
+# Subtest: bytes only, exact origin, correlated reply, buffer retained
+ok 62 - bytes only, exact origin, correlated reply, buffer retained
+  ---
+  duration_ms: 0.474155
+  type: 'test'
+  ...
+# Subtest: rejected and empty-error responses not treated as success
+ok 63 - rejected and empty-error responses not treated as success
+  ---
+  duration_ms: 0.609148
+  type: 'test'
+  ...
+# Subtest: timeout and uninitialized host are explicit failures
+ok 64 - timeout and uninitialized host are explicit failures
+  ---
+  duration_ms: 10.324876
+  type: 'test'
+  ...
+# Subtest: empty, wrong type and oversize blocked before send
+ok 65 - empty, wrong type and oversize blocked before send
+  ---
+  duration_ms: 0.390178
+  type: 'test'
+  ...
+# Subtest: format signatures and filename sanitization
+ok 66 - format signatures and filename sanitization
+  ---
+  duration_ms: 0.521816
+  type: 'test'
+  ...
+# Subtest: silent browser fallback to PNG is rejected
+ok 67 - silent browser fallback to PNG is rejected
+  ---
+  duration_ms: 0.558993
+  type: 'test'
+  ...
+# Subtest: review restore matches path and hashes, remaps IDs and labels imported grades
+ok 68 - review restore matches path and hashes, remaps IDs and labels imported grades
+  ---
+  duration_ms: 1.742967
+  type: 'test'
+  ...
+# Subtest: restore rejects mismatched hashes and invalid decision; ignores invalid grade
+ok 69 - restore rejects mismatched hashes and invalid decision; ignores invalid grade
+  ---
+  duration_ms: 0.864664
+  type: 'test'
+  ...
+# Subtest: queue deduplicates and advances in stable order without wraparound
+ok 70 - queue deduplicates and advances in stable order without wraparound
+  ---
+  duration_ms: 1.217616
+  type: 'test'
+  ...
+# Subtest: selection supports shift range and modifier toggle
+ok 71 - selection supports shift range and modifier toggle
+  ---
+  duration_ms: 0.720015
+  type: 'test'
+  ...
+# Subtest: decision batch records prior protection and never locks broken decodes
+ok 72 - decision batch records prior protection and never locks broken decodes
+  ---
+  duration_ms: 1.604799
+  type: 'test'
+  ...
+# Subtest: jumping in rail cannot falsely complete unvisited queue
+ok 73 - jumping in rail cannot falsely complete unvisited queue
+  ---
+  duration_ms: 0.214173
+  type: 'test'
+  ...
+# Subtest: missing, blank, punctuation-only and short captions are flagged
+ok 74 - missing, blank, punctuation-only and short captions are flagged
+  ---
+  duration_ms: 1.991492
+  type: 'test'
+  ...
+# Subtest: TagBench dHash and color distance use max rather than sum
+ok 75 - TagBench dHash and color distance use max rather than sum
+  ---
+  duration_ms: 0.387695
+  type: 'test'
+  ...
+# Subtest: exact SHA match grouped even without decode; near match and unrelated separated
+ok 76 - exact SHA match grouped even without decode; near match and unrelated separated
+  ---
+  duration_ms: 1.165026
+  type: 'test'
+  ...
+# Subtest: duplicate suggestion favors caption completeness then area and never overrides Keep
+ok 77 - duplicate suggestion favors caption completeness then area and never overrides Keep
+  ---
+  duration_ms: 0.408927
+  type: 'test'
+  ...
+# Subtest: duplicate review cannot remove every eligible member and does not mutate on rejection
+ok 78 - duplicate review cannot remove every eligible member and does not mutate on rejection
+  ---
+  duration_ms: 0.369307
+  type: 'test'
+  ...
+# Subtest: Poor, Keep and failed decode skip paid queue; Keep remains retained
+ok 79 - Poor, Keep and failed decode skip paid queue; Keep remains retained
+  ---
+  duration_ms: 0.725544
+  type: 'test'
+  ...
+# Subtest: bulk duplicate plan honors checked copies, locked Keep and skips already removed and undecodable
+ok 80 - bulk duplicate plan honors checked copies, locked Keep and skips already removed and undecodable
+  ---
+  duration_ms: 0.554706
+  type: 'test'
+  ...
+# Subtest: bulk duplicate plan rejects all unchecked active groups atomically and skips resolved groups
+ok 81 - bulk duplicate plan rejects all unchecked active groups atomically and skips resolved groups
+  ---
+  duration_ms: 0.500094
+  type: 'test'
+  ...
+# Subtest: duplicate badges reflect only current eligible group members, including undo
+ok 82 - duplicate badges reflect only current eligible group members, including undo
+  ---
+  duration_ms: 0.588377
+  type: 'test'
+  ...
+# Subtest: submission has matching npm lockfile, scoped justification and portable build
+ok 83 - submission has matching npm lockfile, scoped justification and portable build
+  ---
+  duration_ms: 7.965849
+  type: 'test'
+  ...
+# Subtest: relative browser assets exist with exact Linux case
+ok 84 - relative browser assets exist with exact Linux case
+  ---
+  duration_ms: 6.933383
+  type: 'test'
+  ...
+# Subtest: local server serves assets with correct headers and denies private files
+ok 85 - local server serves assets with correct headers and denies private files
+  ---
+  duration_ms: 133.585596
+  type: 'test'
+  ...
+# Subtest: tunnel server serves assets with correct headers and denies private files
+ok 86 - tunnel server serves assets with correct headers and denies private files
+  ---
+  duration_ms: 76.103595
+  type: 'test'
+  ...
+1..86
+# tests 86
+# suites 0
+# pass 86
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1698.422093

@@ -1,0 +1,26 @@
+import {createServer} from 'node:http';
+import {readFile,realpath} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+// Only public app assets are served: never expose project metadata, tests, .env or credentials.
+const tunnel=process.argv.includes('--tunnel');
+const root=await realpath(resolve(process.env.APP_ROOT||fileURLToPath(new URL('.',import.meta.url))));
+const port=Number(process.env.PORT||(tunnel?5186:5173));
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+if(!Number.isInteger(port)||port<0||port>65535)throw Error('Invalid PORT');
+const server=createServer(async(req,res)=>{
+ const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(tunnel?{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Content-Security-Policy':'frame-ancestors https://civitai.com https://www.civitai.com https://civitai.red https://www.civitai.red https://civitai.green https://www.civitai.green https://civitai.blue https://www.civitai.blue'}:{})};
+ try{
+  if(req.method==='OPTIONS'&&tunnel){res.writeHead(204,headers);res.end();return;}
+  if(!['GET','HEAD'].includes(req.method)){res.writeHead(405,{...headers,Allow:'GET, HEAD'});res.end();return;}
+  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+  // URL-encoded slash/backslash and traversal must not expose files outside src.
+  const rel=pathname==='/'?'index.html':pathname.slice(1);
+  if(rel!=='index.html'&&(!/^src\/[a-zA-Z0-9_-]+\.(?:js|mjs|css)$/.test(rel)))throw Error('Not public');
+  const file=await realpath(resolve(root,rel));
+  if(!file.startsWith(root+sep))throw Error('Outside project');
+  const data=await readFile(file);
+  res.writeHead(200,{...headers,'Content-Type':types[extname(file)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);
+ }catch{res.writeHead(404,{...headers,'Content-Type':'text/plain; charset=utf-8'});res.end(req.method==='HEAD'?undefined:'Not found');}
+});
+server.listen(port,'127.0.0.1',()=>console.log(`http://localhost:${server.address().port}${tunnel?' (Civitai tunnel mode)':''}`));

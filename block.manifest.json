@@ -1,0 +1,33 @@
+{
+  "$schema": "https://civitai.com/schemas/app-block/v1.json",
+  "blockId": "dataset-preflight",
+  "version": "0.10.4",
+  "name": "Dataset Preflight",
+  "tagline": "Review dataset quality and training-data selection locally",
+  "scopes": [
+    "ai:write:budgeted"
+  ],
+  "page": {
+    "path": "/",
+    "title": "Dataset Preflight",
+    "icon": "image"
+  },
+  "iframe": {
+    "minHeight": 640,
+    "maxHeight": 4000,
+    "resizable": true,
+    "sandbox": "allow-scripts allow-forms"
+  },
+  "contentRating": "x",
+  "bootSkeleton": false,
+  "minApiVersion": "1.0",
+  "buildCommand": "npm run build",
+  "outputDir": "dist",
+  "scopeJustifications": {
+    "ai:write:budgeted": "Opt-in image quality assessment through Civitai vision workflows, with per-request price review."
+  },
+  "type": "block",
+  "category": "utility",
+  "repository": "https://github.com/Murf-Code/Dataset-Preflight",
+  "bugs": "https://github.com/Murf-Code/Dataset-Preflight/issues"
+}

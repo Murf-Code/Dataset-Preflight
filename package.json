@@ -1,0 +1,15 @@
+{
+  "name": "dataset-preflight",
+  "version": "0.10.4",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node serve.mjs",
+    "build": "node build.mjs",
+    "test": "node --test",
+    "dev:tunnel": "node serve.mjs --tunnel"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

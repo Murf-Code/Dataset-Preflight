@@ -1,0 +1,237 @@
+"""Exercise the real page and ES modules without localhost navigation.
+Only SHA-256 is bridged to Python in the insecure about:blank context.
+No network, Civitai access, or paid calls. The production app is unchanged.
+"""
+from playwright.sync_api import sync_playwright
+from PIL import Image, ImageDraw
+from pathlib import Path
+from io import BytesIO
+import hashlib, base64, re, json
+root=Path(__file__).resolve().parents[1]
+def module_url(path):
+    src=path.read_text()
+    src=re.sub(r"(from\s*['\"])(\./[^'\"]+)(['\"])",lambda m:m[1]+module_url(path.parent/m[2])+m[3],src)
+    return 'data:text/javascript;base64,'+base64.b64encode(src.encode()).decode()
+def png(kind):
+    im=Image.new('RGB',(480,480),('#527685' if kind==0 else '#efbd7f' if kind==1 else '#686065'));d=ImageDraw.Draw(im)
+    if kind==0:
+        d.polygon([(95,135),(170,190),(190,310),(115,250)],fill='#e0ae62');d.ellipse((120,130,380,380),fill='#e0ae62');d.ellipse((215,60,365,225),fill='#e0ae62');d.ellipse((300,105,325,130),fill='#262d31');d.polygon([(350,140),(405,160),(350,180)],fill='#eeccb0')
+    elif kind==1:
+        for i in range(8):d.rectangle((i*60,0,i*60+27,480),fill='#4b435a')
+    else:
+        for i in range(8):d.rectangle((0,i*60,480,i*60+25),fill='#d9f0dd')
+    b=BytesIO();im.save(b,format='PNG');return b.getvalue()
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);page=browser.new_page(viewport={'width':1360,'height':1080},accept_downloads=True);page.set_default_timeout(5000);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+    page.expose_function('testSha256',lambda data:list(hashlib.sha256(bytes(data)).digest()))
+    page.evaluate("""()=>{if(!crypto.subtle)Object.defineProperty(crypto,'subtle',{value:{digest:async(_,data)=>new Uint8Array(await testSha256(Array.from(new Uint8Array(data.buffer||data,data.byteOffset||0,data.byteLength)))).buffer}})}""")
+    html=(root/'index.html').read_text();html=re.sub(r'<link[^>]+href="./src/style.css"[^>]*>',lambda _: '<style>'+(root/'src/style.css').read_text()+'</style>',html);html=re.sub(r'<script type="module" src="./src/app.js"></script>','',html);page.set_content(html)
+    page.evaluate('(url)=>import(url).then(()=>true)',module_url(root/'src/app.js'))
+    assert page.locator('[data-stage="3"]').is_disabled()
+    for width,height in [(1280,720),(1360,640)]:
+        page.set_viewport_size({'width':width,'height':height})
+        page.wait_for_timeout(220)
+        box=page.locator('[data-panel="0"] [data-go="1"]').bounding_box()
+        assert box['y']+box['height']<=height,(width,height,box)
+    page.screenshot(path=str(root/'dataset-preflight-upload-preview.png'))
+    page.set_viewport_size({'width':1360,'height':1080})
+
+    im=png(0);files=[('01-bird.png','image/png',im),('01-bird.txt','text/plain',b'gold bird, side view, illustration'),('02-bird-copy.png','image/png',im),('02-bird-copy.txt','text/plain',b'bird'),('03-stripes.png','image/png',png(1)),('04-pattern.png','image/png',png(2)),('04-pattern.txt','text/plain',b'abstract, striped, design, ABSTRACT')]
+    # Exercise the new drop target, including the data-transfer file fallback.
+    page.evaluate('''files=>{const dt=new DataTransfer();for(const f of files)dt.items.add(new File([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],f.name,{type:f.mime}));const target=document.querySelector('#upload-dropzone');target.dispatchEvent(new DragEvent('dragenter',{dataTransfer:dt,bubbles:true,cancelable:true}));if(!target.classList.contains('dragging'))throw Error('Drop highlight missing');target.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}''',[dict(name=n,mime=m,data=base64.b64encode(b).decode()) for n,m,b in files]);page.wait_for_function("document.querySelector('#status').textContent.includes('Loaded 4 images')")
+    assert not page.locator('#upload-dropzone').evaluate("e=>e.classList.contains('dragging')")
+    assert '0\nRepeated tags' in page.locator('#caption-audit-stats').inner_text();assert 'Cleaned repeated tags in 1 imported caption' in page.locator('#auto-clean-status').inner_text()
+    page.locator('#trigger-word').fill('gold bird');page.locator('#trigger-word').press('Tab')
+    assert '3\nMissing trigger' in page.locator('#caption-audit-stats').inner_text()
+    page.locator('#audit-review').click();assert page.locator('[data-panel="2"]').is_visible();assert page.locator('#filter').input_value()=='captions';assert page.locator('.tile').count()==3
+    page.locator('[data-stage="0"]').click();page.locator('#trigger-word').fill('');page.locator('#trigger-word').press('Tab')
+    assert '0\nRepeated tags' in page.locator('#caption-audit-stats').inner_text()
+    page.screenshot(path=str(root/'dataset-preflight-caption-preview.png'),full_page=True)
+    page.locator('[data-stage="3"]').click();assert page.locator('#grade-plan-preview').inner_text().startswith('4 eligible · 4 planned images · 4 requests');assert not page.locator('#grade-repeat').is_visible();page.locator('.advanced-grading summary').click();assert page.locator('#grade-repeat').is_visible();page.locator('#grade-repeat').fill('2');page.locator('#grade-repeat').press('Tab');assert '8 requests' in page.locator('#grade-plan-preview').inner_text();page.locator('#grade-repeat').fill('1');page.locator('#grade-repeat').press('Tab');page.locator('.advanced-grading summary').click()
+    page.screenshot(path=str(root/'dataset-preflight-settings-preview.png'),full_page=True)
+    page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
+    page.locator('[data-stage="1"]').click();assert page.locator('.dupe-group').count()>=1
+    assert page.get_by_text('Group 1',exact=False).count()>=1
+    # Verify overlay geometry without relying on screenshot inspection.
+    frame=page.locator('.dupe-image-frame').first.bounding_box();check=page.locator('.dupe-image-frame input').first.bounding_box();info=page.locator('.dupe-image-info').first.bounding_box()
+    assert check['x']>frame['x']+frame['width']/2 and check['y']<frame['y']+15
+    assert info['x']>frame['x']+frame['width']/2 and info['y']>frame['y']+frame['height']/2
+    before=page.locator('.dupe-group').first.locator('input[type=checkbox]').evaluate_all('(els)=>els.map(e=>e.checked)')
+    page.locator('.dupe-preview').first.click();assert page.locator('#inspect-dialog').is_visible();assert page.locator('#inspect-position').inner_text().startswith('Duplicate 1 / 2')
+    assert page.locator('#inspect-keep-label').evaluate("e=>e.parentElement.classList.contains('inspect-comparison')")
+    assert page.locator('#inspect-position').evaluate("e=>e.parentElement.classList.contains('inspect-comparison')")
+    enlarged_check=page.locator('#inspect-keep');assert enlarged_check.is_visible() and enlarged_check.is_checked()==before[0]
+    enlarged_check.set_checked(not before[0]);assert page.locator('#inspect-dialog').is_visible()
+    assert page.locator('.dupe-group').first.locator('input[type=checkbox]').nth(0).is_checked()!=before[0]
+    enlarged_check.set_checked(before[0])
+    page.locator('#inspect-next').click();assert page.locator('#inspect-image').get_attribute('alt')=='02-bird-copy.png'
+    assert enlarged_check.is_checked()==before[1]
+    enlarged_check.set_checked(not before[1]);assert page.locator('#inspect-dialog').is_visible()
+    page.keyboard.press('ArrowLeft');assert page.locator('#inspect-image').get_attribute('alt')=='01-bird.png'
+    assert enlarged_check.is_checked()==before[0]
+    page.locator('#inspect-next').click();assert enlarged_check.is_checked()!=before[1]
+    enlarged_check.set_checked(before[1]);page.locator('#inspect-image').click();assert not page.locator('#inspect-dialog').is_visible()
+    page.locator('.dupe-preview').first.click();assert enlarged_check.is_checked()==before[0]
+    page.locator('#inspect-image').focus();page.keyboard.press('Enter');assert not page.locator('#inspect-dialog').is_visible()
+    page.locator('.dupe-preview').first.click();page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
+    assert page.locator('.dupe-group').first.locator('input[type=checkbox]').evaluate_all('(els)=>els.map(e=>e.checked)')==before
+    page.locator('[data-stage="1"]').click();page.locator('.dupe-item img').first.click(button='right',force=True);assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert not page.locator('#image-menu').is_visible()
+    # Both bulk buttons apply identical current choices without requiring native dialogs; undo is atomic.
+    bulk=page.locator('[data-dupe-bulk]');assert bulk.count()==2
+    assert bulk.first.inner_text()=='Remove all selected images (1)'
+    group=page.locator('.dupe-group').first;checks=group.locator('input[type=checkbox]')
+    checks.nth(0).check();assert 'Leave at least one' in page.locator('#dupe-bulk-count').inner_text()
+    bulk.first.click();assert 'No changes applied' in page.locator('#workflow-status').inner_text()
+    checks.nth(0).uncheck();checks.nth(1).uncheck();assert bulk.first.is_disabled();checks.nth(1).check()
+    page.locator('[data-stage="0"]').click();page.locator('[data-stage="1"]').click();assert checks.evaluate_all('(els)=>els.map(e=>e.checked)')==before
+    page.evaluate("()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}") # emulates sandbox-suppressed confirm
+    bulk.last.click();assert page.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text();assert 'resolved' in group.inner_text();assert checks.first.is_disabled();assert bulk.last.is_disabled();assert page.locator('#dupe-undo').is_visible();assert page.locator('[data-dupe-undo]').last.is_visible()
+    page.locator('[data-dupe-undo]').last.click();assert checks.count()==2
+    bulk.first.click();assert page.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text()
+    page.evaluate("()=>{window.confirm=window.savedConfirm}")
+    page.locator('#dupe-undo').click();assert checks.nth(1).is_enabled();assert bulk.first.is_enabled()
+    # Pointer just outside an ordinary button gives a partial gradient; hover gives full border.
+    ordinary=page.locator('#dupe-scan');ordinary.scroll_into_view_if_needed();rect=ordinary.bounding_box()
+    page.mouse.move(rect['x']+rect['width']/2,rect['y']-45);page.wait_for_timeout(250)
+    assert ordinary.evaluate("b=>b.classList.contains('proximity-border') && Number(b.style.getPropertyValue('--near-alpha'))>0 && Number(b.style.getPropertyValue('--near-alpha'))<1")
+    assert 'radial-gradient' in ordinary.evaluate("b=>getComputedStyle(b,'::after').backgroundImage")
+    ordinary.hover();page.wait_for_timeout(250);assert ordinary.evaluate("b=>getComputedStyle(b,'::after').opacity")=='1'
+    assert ordinary.evaluate("b=>getComputedStyle(b,'::after').backgroundImage")=='none'
+    page.mouse.move(1,1);page.wait_for_timeout(250);assert ordinary.evaluate("b=>getComputedStyle(b,'::after').opacity")=='0'
+    bulk.first.scroll_into_view_if_needed();page.screenshot(path=str(root/'dataset-preflight-duplicates-0.9.5.png'),full_page=True)
+    page.locator('.dupe-group').first.get_by_role('button',name='Remove selected images',exact=True).click();assert group.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text();assert group.get_by_role('button',name='↶ Undo').is_visible()
+    page.locator('[data-stage="2"]').click();assert page.locator('.tile.poor').count()>=1
+    # Resolved duplicates clear the badge and duplicate filter; unrelated caption issues survive.
+    page.locator('[data-filter="all"]').click()
+    assert page.locator('.tile .duplicate-label').count()==0
+    assert 'No basic flags' in page.locator('.tile[data-id="1"]').inner_text()
+    assert 'Short caption' in page.locator('.tile[data-id="2"]').inner_text()
+    assert page.locator('#filter option[value=duplicates]').get_attribute('hidden') is not None
+    page.locator('#undo-review').click();page.locator('#filter').select_option('duplicates');assert page.locator('.tile').count()==2
+    assert page.locator('.tile .duplicate-label').all_text_contents()==['Duplicate','Duplicate']
+    assert page.locator('.tile .duplicate-label').first.evaluate('e=>getComputedStyle(e).color')==page.locator('.stat b').first.evaluate('e=>getComputedStyle(e).color')
+    page.locator('[data-view="waterfall"]').click();assert page.locator('.tile .duplicate-label').first.is_visible()
+    page.locator('[data-view="quick"]').click();assert page.locator('#quick-info .duplicate-label').inner_text()=='Duplicate'
+    # A decision in duplicate-filtered Quick Review resolves the pair and clears the queue.
+    page.locator('#quick-frame [data-quick="poor"]').click(force=True);assert page.locator('#quick-empty').is_visible()
+    page.locator('#undo-review').click();assert page.locator('#quick-info .duplicate-label').is_visible()
+    page.locator('[data-view="waterfall"]').click();page.locator('[data-stage="1"]').click()
+    page.locator('[data-dupe-bulk]').first.click();page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
+    assert page.locator('.tile .duplicate-label').count()==0
+    tile=page.locator('.tile').filter(has_text='01-bird.png');tile.locator('.glass-keep').click();assert tile.locator('.glass-keep').get_attribute('aria-pressed')=='true'
+    page.locator('[data-filter="captions"]').click();assert page.locator('.tile').count()==2
+    assert page.locator('[data-stage="3"]').is_enabled()
+    # Jump forward and back through the numbered circles without approving spend.
+    page.locator('[data-stage="4"] .step-num').click();assert page.locator('[data-panel="4"]').is_visible()
+    assert page.locator('[data-stage="4"]').get_attribute('aria-current')=='step'
+    page.locator('[data-stage="3"] .step-num').click();assert page.locator('[data-panel="3"]').is_visible()
+    assert page.locator('#ai-review-gate').is_visible();assert page.locator('#grade-prepare').is_disabled()
+    assert page.locator('#ai-filter-label').is_hidden()
+    assert page.locator('#caption-permissions input[type=radio]').count()==3
+    page.locator('input[name=caption-permission][value=edit]').check();assert page.locator('#grade-caption-mode').input_value()=='edit'
+    page.locator('input[name=caption-permission][value=image-only]').check();assert page.locator('#grade-caption-mode').input_value()=='image-only'
+    page.locator('input[name=caption-permission][value=compare]').check();assert page.locator('#grade-caption-mode').input_value()=='compare'
+    page.locator('[data-stage="0"] .step-num').click();assert page.locator('[data-panel="0"]').is_visible()
+    page.locator('[data-stage="2"] .step-num').click();assert page.locator('[data-panel="2"]').is_visible()
+    page.locator('[data-filter="all"]').click()
+    assert page.locator('.tile.protected').count()==1
+    assert page.locator('[data-panel="2"] h2').inner_text()=='WHAT MAKES THE CUT.'
+    assert page.locator('.pipeline .complete').count()<4 # visiting a stage is not completing it
+    page.locator('#thumb-size').select_option('large');assert page.locator('#rows').get_attribute('data-size')=='large'
+    page.locator('#thumb-size').select_option('standard')
+    third=page.locator('.tile').filter(has_text='03-stripes.png');third.focus();page.keyboard.press('p');assert third.locator('.glass-poor').get_attribute('aria-pressed')=='true'
+    assert third.evaluate('(n)=>n===document.activeElement')
+    page.keyboard.press('u');assert third.locator('.glass-auto').get_attribute('aria-pressed')=='true'
+    page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
+    page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('ArrowRight');assert page.locator('.tile').filter(has_text='02-bird-copy.png').evaluate('(n)=>n===document.activeElement')
+    page.screenshot(path=str(root/'dataset-preflight-review-preview.png'),full_page=True)
+    page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'dataset-preflight-mobile-preview.png'),full_page=True);page.set_viewport_size({'width':1360,'height':1080})
+    # Shared review state, quick overlays, waterfall selection and menu.
+    page.locator('[data-view="quick"]').click();assert page.locator('#quick-frame').is_visible()
+    page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
+    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    frame=page.locator('#quick-frame');frame.scroll_into_view_if_needed();bounds=frame.bounding_box();left=frame.locator('[data-quick="poor"]');right=frame.locator('[data-quick="keep"]');bottom=frame.locator('[data-quick="auto"]')
+    top=frame.locator('[data-quick-inspect]');assert abs(top.bounding_box()['height']/bounds['height']-.15)<.01
+    top.click();assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert abs(left.bounding_box()['width']/bounds['width']-.4)<.01
+    assert abs(right.bounding_box()['width']/bounds['width']-.4)<.01
+    assert abs(bottom.bounding_box()['height']/bounds['height']-.25)<.01
+    assert frame.evaluate("el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.left+r.width*.1,r.top+r.height*.9).closest('button')?.dataset.quick==='auto'}")
+    page.mouse.move(bounds['x']+bounds['width']*.8,bounds['y']+bounds['height']*.4);page.wait_for_timeout(300)
+    assert right.evaluate("el=>Number(getComputedStyle(el).opacity)>.95")
+    page.screenshot(path=str(root/'dataset-preflight-quick-preview.png'),full_page=True)
+    # Existing Keep: choosing Poor must ask, and declining keeps the same image.
+    page.once('dialog',lambda d:d.dismiss());page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    page.keyboard.press('ArrowRight');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
+    page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    page.keyboard.press('ArrowDown');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
+    page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
+    page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true'
+    page.locator('[data-view="waterfall"]').click();assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
+    page.locator('.tile[data-id="3"] img').click();page.locator('.tile[data-id="4"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==2
+    page.locator('.tile[data-id="3"]').click(button='right');assert page.locator('#image-menu').is_visible()
+    assert page.locator('.menu-title').text_content()=='2 images selected'
+    page.locator('#image-menu').get_by_role('menuitem',name='Remove from dataset').click();assert page.locator('.tile[data-id="3"].poor').count()==1;assert page.locator('.tile[data-id="4"].poor').count()==1
+    page.locator('#undo-review').click();assert page.locator('.tile[data-id="3"].poor').count()==0;assert page.locator('.tile[data-id="4"].poor').count()==0
+    page.screenshot(path=str(root/'dataset-preflight-waterfall-preview.png'),full_page=True)
+    page.locator('[data-stage="1"]').click();assert page.locator('.dupe-item').count()==1
+    page.locator('[data-stage="2"]').click();page.locator('[data-view="waterfall"]').click();page.locator('.tile[data-id="1"] .glass-inspect').click();assert page.locator('#inspect-dialog').is_visible();page.locator('#inspect-image').click(button='right');assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
+    page.locator('#review-confirm').check();page.locator('[data-stage="3"]').click();assert page.locator('#grade-prepare').is_disabled()
+    page.locator('[data-go="4"]').click();assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true';assert page.locator('#rows').is_visible();assert page.locator('#final-grid').evaluate("el=>Boolean(el.compareDocumentPosition(document.querySelector('.zip-panel')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+    page.locator('#mode').select_option('random');page.locator('#percent').fill('0');page.locator('#select').click();assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('.tile.selected').filter(has_text='01-bird.png').count()==1
+    # Test review-mode overlays and download a real archive from the app.
+    assert page.locator('#overlay-mode').count()==0;assert page.locator('[data-view=gallery]').count()==0;page.locator('[data-view="waterfall"]').click()
+    assert page.locator('.tile[data-id="3"] .glass-keep').count()==1
+    page.locator('.tile[data-id="3"] .glass-keep').click(force=True)
+    assert page.locator('.tile[data-id="3"].protected').count()==1
+    page.locator('#undo-review').click();assert page.locator('.tile[data-id="3"].protected').count()==0
+    with page.expect_download() as dl:
+        page.locator('#zip-all').click()
+    import zipfile
+    with zipfile.ZipFile(dl.value.path()) as z:
+        assert z.testzip() is None
+        assert len([n for n in z.namelist() if n.endswith('.png')])==4
+        assert z.read('Keep/01-bird.png')==im
+        assert z.read('Keep/01-bird.txt')==b'gold bird, side view, illustration'
+        assert z.read('Undecided/04-pattern.txt')==b'abstract, striped, design'
+        report=json.loads(z.read('Reports/preflight-report.json'));assert len(report['items'])==4
+        assert {x['category'] for x in report['items']}=={'Keep','Removed','Undecided'}
+    # Two distinct exact-match groups; both bulk buttons must remove only checked copies
+    # even when native confirm always returns false (as in a sandbox without allow-modals).
+    page.locator('[data-stage="0"]').click()
+    page.once('dialog',lambda d:d.accept())
+    page.locator('#files').set_input_files([dict(name=n,mimeType='image/png',buffer=png(k)) for n,k in [('a.png',0),('b.png',0),('c.png',1),('d.png',1)]])
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Loaded 4 images')")
+    page.locator('[data-stage="1"]').click()
+    assert page.locator('.dupe-group').count()==2
+    assert page.locator('.dupe-item').count()==4
+    page.evaluate("()=>{window.confirm=()=>false}")
+    for index in [0,1]:
+        bulk=page.locator('[data-dupe-bulk]').nth(index)
+        assert bulk.inner_text()=='Remove all selected images (2)'
+        bulk.click()
+        assert page.locator('.dupe-group').count()==2
+        assert page.locator('.dupe-item').count()==2
+        assert page.locator('.dupe-preview img').evaluate_all('(els)=>els.map(e=>e.alt)')==['a.png','c.png']
+        assert page.locator('.stat').filter(has_text='Removed').locator('b').inner_text()=='2'
+        page.locator('[data-dupe-undo]').nth(0 if index==0 else page.locator('[data-dupe-undo]').count()-1).click()
+        assert page.locator('.dupe-item').count()==4
+        assert page.locator('.stat').filter(has_text='Removed').locator('b').inner_text()=='0'
+    # Bulk actions respect the current filter and preserve protected/removed images.
+    page.locator('[data-stage="2"]').click();page.locator('[data-view="waterfall"]').click();page.locator('[data-filter="all"]').click()
+    assert page.locator('.tile .glass-inspect').count()==4
+    tile=page.locator('.tile[data-id="1"]');frame=tile.locator('.tile-glass-frame').bounding_box();top=tile.locator('.glass-inspect').bounding_box()
+    assert abs(top['height']/frame['height']-.15)<.015
+    tile.locator('.glass-keep').click();assert tile.evaluate("e=>e.classList.contains('protected')")
+    page.locator('.tile[data-id="2"] .glass-poor').click()
+    page.locator('#filter').select_option('keep');assert page.locator('#remove-all').is_disabled()
+    page.locator('#filter').select_option('all');assert page.locator('#keep-all').inner_text()=='Keep all (2)'
+    page.locator('#keep-all').click();assert page.locator('.tile.protected').count()==3;assert page.locator('.tile.poor').count()==1
+    page.locator('#undo-review').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==1
+    assert page.locator('#remove-all').inner_text()=='Remove all (2)'
+    page.locator('#remove-all').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==3
+    page.locator('#undo-review').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==1
+    assert not errors,errors
+    browser.close()
+print('PASS: offline Chromium actual UI; import, auto duplicate scan, manual Poor, protected Keep, missing/short captions, review gate, no standalone paid calls, final subset protection; keyboard decisions, original-resolution inspect dialog, thumbnail sizing, mobile overflow and step headlines; quick review overlay geometry, keyboard advance, protection confirmation, undo, waterfall multi-selection, shared context menu across duplicate, waterfall and inspection views; enlarged duplicate click-to-close and synchronized checkbox, keyboard navigation and retention choice round trip.')
