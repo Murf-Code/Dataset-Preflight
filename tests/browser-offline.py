@@ -64,6 +64,10 @@ with sync_playwright() as p:
     # Verify overlay geometry without relying on screenshot inspection.
     frame=page.locator('.dupe-image-frame').first.bounding_box();check=page.locator('.dupe-image-frame input').first.bounding_box();info=page.locator('.dupe-image-info').first.bounding_box()
     assert check['x']>frame['x']+frame['width']/2 and check['y']<frame['y']+15
+    assert abs(check['width']-26)<.1 and abs(check['height']-26)<.1
+    assert page.locator('.dupe-image-frame input').first.evaluate("e=>{const s=getComputedStyle(e);return [s.paddingTop,s.paddingRight,s.paddingBottom,s.paddingLeft].every(v=>v==='0px')}")
+    checked=page.locator('.dupe-image-frame input:checked').first
+    assert checked.evaluate("e=>{const s=getComputedStyle(e,'::after');return s.position==='absolute'&&s.width==='8px'&&s.height==='14px'&&s.borderRightWidth==='3px'&&s.borderBottomWidth==='3px'}")
     assert info['x']>frame['x']+frame['width']/2 and info['y']>frame['y']+frame['height']/2
     before=page.locator('.dupe-group').first.locator('input[type=checkbox]').evaluate_all('(els)=>els.map(e=>e.checked)')
     page.locator('.dupe-preview').first.click();assert page.locator('#inspect-dialog').is_visible();assert page.locator('#inspect-position').inner_text().startswith('Duplicate 1 / 2')
