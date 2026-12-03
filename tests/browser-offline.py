@@ -113,14 +113,15 @@ with sync_playwright() as p:
     page.mouse.move(1,1);page.wait_for_timeout(250);assert ordinary.evaluate("b=>getComputedStyle(b,'::after').opacity")=='0'
     bulk.first.scroll_into_view_if_needed();page.screenshot(path=str(root/'dataset-preflight-duplicates-0.9.5.png'),full_page=True)
     page.locator('.dupe-group').first.get_by_role('button',name='Remove selected images',exact=True).click();assert group.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text();assert group.get_by_role('button',name='↶ Undo').is_visible()
-    page.locator('[data-stage="2"]').click();assert page.locator('.tile.poor').count()>=1
+    page.locator('[data-stage="2"]').click();assert page.locator('.tile.poor').count()==0
     # Resolved duplicates clear the badge and duplicate filter; unrelated caption issues survive.
     page.locator('[data-filter="all"]').click()
     assert page.locator('.tile .duplicate-label').count()==0
     assert 'No basic flags' in page.locator('.tile[data-id="1"]').inner_text()
-    assert 'Short caption' in page.locator('.tile[data-id="2"]').inner_text()
+    assert page.locator('.tile[data-id="2"]').count()==0
+    assert page.locator('.tile').count()==3
     assert page.locator('#filter option[value=duplicates]').get_attribute('hidden') is not None
-    page.locator('[data-stat="duplicate-images"]').click();assert page.locator('.tile').count()==1;assert page.locator('.tile .removed-duplicate-label').inner_text()=='Removed duplicate'
+    page.locator('[data-stat="duplicate-images"]').click();assert page.locator('.tile').count()==1;assert page.locator('.tile .removed-duplicate-label').inner_text()=='Removed duplicate';assert 'Short caption' in page.locator('.tile[data-id="2"]').inner_text()
     page.locator('[data-stat="poor"]').click();assert page.locator('.tile.poor').count()==1
     page.locator('[data-stat="all"]').click()
     page.locator('#undo-review').click();page.locator('#filter').select_option('duplicates');assert page.locator('.tile').count()==2
@@ -135,7 +136,7 @@ with sync_playwright() as p:
     page.locator('[data-dupe-bulk]').first.click();page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
     assert page.locator('.tile .duplicate-label').count()==0
     tile=page.locator('.tile').filter(has_text='01-bird.png');tile.locator('.glass-keep').click();assert tile.locator('.glass-keep').get_attribute('aria-pressed')=='true'
-    page.locator('[data-filter="captions"]').click();assert page.locator('.tile').count()==2
+    page.locator('[data-filter="captions"]').click();assert page.locator('.tile').count()==1
     assert page.locator('[data-stage="3"]').is_enabled()
     # Jump forward and back through the numbered circles without approving spend.
     page.locator('[data-stage="4"] .step-num').click();assert page.locator('[data-panel="4"]').is_visible()
@@ -196,7 +197,7 @@ with sync_playwright() as p:
     page.keyboard.press('Delete');assert third.locator('.decision-status').inner_text()=='REMOVED'
     page.keyboard.press('Backspace');assert third.locator('.decision-status').count()==0
     page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
-    page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('e');assert page.locator('.tile').filter(has_text='02-bird-copy.png').evaluate('(n)=>n===document.activeElement')
+    page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('e');assert page.locator('.tile').filter(has_text='03-stripes.png').evaluate('(n)=>n===document.activeElement')
     page.screenshot(path=str(root/'dataset-preflight-review-preview.png'),full_page=True)
     page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'dataset-preflight-mobile-preview.png'),full_page=True);page.set_viewport_size({'width':1360,'height':1080})
     # Shared review state, quick overlays, waterfall selection and menu.
@@ -205,10 +206,11 @@ with sync_playwright() as p:
     assert 'W / ↑ Inspect' in page.locator('#view-hint').inner_text()
     page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert page.locator('.rail-image[data-image-id="2"]').count()==0
     # Stale rail selection must not override the active image; inspect decisions stay on that image.
     page.locator('.rail-image[data-image-id="3"]').click(modifiers=['Control'])
     page.keyboard.press('Control+Delete')
-    assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
+    assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
     assert page.locator('.rail-image[data-image-id="3"]').get_attribute('data-review-state')=='untouched'
     page.keyboard.press('Control+z')
@@ -255,13 +257,12 @@ with sync_playwright() as p:
     assert right.evaluate("el=>Number(getComputedStyle(el).opacity)>.95")
     page.screenshot(path=str(root/'dataset-preflight-quick-preview.png'),full_page=True)
     # Explicit single-image changes work even when browser confirmation is unavailable.
-    page.evaluate('()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}');page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
+    page.evaluate('()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}');page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='keep'
     page.evaluate('()=>{window.confirm=window.savedConfirm}')
-    page.keyboard.press('d');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
-    page.keyboard.press('Delete');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    page.keyboard.press('d');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('Backspace');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()

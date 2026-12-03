@@ -8,3 +8,6 @@ export function currentId(q){return q?.ids[q.index]??null}
 export function advance(q){const id=currentId(q);if(id===null)return q;const visited=[...new Set([...q.visited,id])],done=new Set(visited);let index=q.ids.findIndex((key,i)=>i>q.index&&!done.has(key));if(index<0)index=q.ids.findIndex(key=>!done.has(key));return {...q,visited,index:index<0?q.ids.length:index}}
 export function moveTo(q,id){const index=q.ids.indexOf(id);return index<0?q:{...q,index}}
 export function decisionChanges(rows,ids,value){if(!['keep','poor','auto'].includes(value))throw Error('Unknown decision');const keys=new Set(ids);return rows.filter(r=>keys.has(r.id)&&r.decision!==value&&!(value==='keep'&&r.error)).map(r=>({id:r.id,before:r.decision,after:value}))}
+
+// Duplicate cleanup exclusions stay out of ordinary review, but remain recoverable in explicit audit filters.
+export function visibleInReview(row,filter){return !(row.duplicateRemoved===true&&['poor','exclude'].includes(row.decision))||['poor','duplicate-images'].includes(filter)}
