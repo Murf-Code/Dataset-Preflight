@@ -157,3 +157,8 @@ main:has(>section[data-panel="0"]:not([hidden])) .stat b{font-size:19px}
 
 #view-hint{line-height:1.7;font-size:12px;color:var(--muted)}
 .inspect-actions kbd{font-size:10px;color:var(--muted);margin-left:5px}
+
+/* Guide the first transition after import without flashing the button label. */
+[data-panel="0"] [data-go="1"].upload-ready-aura:not(:disabled){animation:upload-ready-pulse 1.8s ease-in-out infinite}
+@keyframes upload-ready-pulse{0%,100%{box-shadow:0 0 0 0 rgba(176,255,0,.42),0 0 7px rgba(176,255,0,.28)}50%{box-shadow:0 0 0 7px rgba(176,255,0,.13),0 0 24px rgba(176,255,0,.58)}}
+@media(prefers-reduced-motion:reduce){[data-panel="0"] [data-go="1"].upload-ready-aura:not(:disabled){animation:none!important;box-shadow:0 0 0 3px rgba(176,255,0,.3),0 0 12px rgba(176,255,0,.35)}}
