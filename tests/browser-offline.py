@@ -220,6 +220,9 @@ with sync_playwright() as p:
     assert page.locator('#quick-inspect,[data-quick-inspect]').count()==0
     centered="()=>{const r=document.querySelector('#quick-frame').getBoundingClientRect();return Math.abs(r.top+r.height/2-innerHeight/2)<3}"
     page.wait_for_function(centered)
+    page.evaluate("window.scrollTo(0,0)")
+    page.locator('[data-view="quick"]').click()
+    page.wait_for_function(centered)
     page.locator('.rail-image[data-image-id="3"]').click()
     page.wait_for_function(centered)
     assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
