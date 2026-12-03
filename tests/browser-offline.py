@@ -220,14 +220,26 @@ with sync_playwright() as p:
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
     page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true'
     page.locator('[data-view="waterfall"]').click();assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
+    page.locator('#selection-clear').click() if page.locator('#selection-clear').is_visible() else None
+    assert page.locator('#selected-actions').is_hidden()
     page.locator('.tile[data-id="3"] img').click()
     assert page.locator('#inspect-dialog.waterfall-inspect').is_visible()
     assert page.locator('#inspect-image').get_attribute('alt')=='03-stripes.png'
     page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480")
     assert page.locator('#inspect-prev').is_hidden() and page.locator('#inspect-keep-label').is_hidden()
     page.locator('#inspect-image').click();assert not page.locator('#inspect-dialog').is_visible()
+    assert page.locator('#selected-actions').is_hidden()
+    page.locator('.tile[data-id="3"] img').click(modifiers=['Control'])
     page.locator('.tile[data-id="4"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==2
     assert not page.locator('#inspect-dialog').is_visible()
+    assert page.locator('#selected-actions').is_visible()
+    assert page.locator('#selection-count').inner_text()=='2 selected'
+    page.locator('#remove-selected').click()
+    assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
+    assert page.locator('#selected-actions').is_hidden()
+    page.keyboard.press('Control+z')
+    page.locator('.tile[data-id="3"] img').click(modifiers=['Control'])
+    page.locator('.tile[data-id="4"] img').click(modifiers=['Control'])
     page.keyboard.press('r');assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
     page.keyboard.press('Control+z')
     page.locator('.tile[data-id="3"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==1
