@@ -188,14 +188,16 @@ with sync_playwright() as p:
     page.locator('#thumb-size').select_option('standard')
     third=page.locator('.tile').filter(has_text='03-stripes.png');third.focus();page.keyboard.press('p');assert third.locator('.glass-poor').get_attribute('aria-pressed')=='true'
     assert third.evaluate('(n)=>n===document.activeElement')
-    page.keyboard.press('s');assert third.locator('.decision-status').count()==0
+    page.keyboard.press('Backspace');assert third.locator('.decision-status').count()==0
+    page.keyboard.press('Delete');assert third.locator('.decision-status').inner_text()=='REMOVED'
+    page.keyboard.press('Backspace');assert third.locator('.decision-status').count()==0
     page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('e');assert page.locator('.tile').filter(has_text='02-bird-copy.png').evaluate('(n)=>n===document.activeElement')
     page.screenshot(path=str(root/'dataset-preflight-review-preview.png'),full_page=True)
     page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'dataset-preflight-mobile-preview.png'),full_page=True);page.set_viewport_size({'width':1360,'height':1080})
     # Shared review state, quick overlays, waterfall selection and menu.
     page.locator('[data-view="quick"]').click();assert page.locator('#quick-frame').is_visible()
-    assert 'S / ↓ Skip' in page.locator('#view-hint').inner_text()
+    assert 'S / Backspace / ↓ Skip' in page.locator('#view-hint').inner_text()
     assert 'W / ↑ Inspect' in page.locator('#view-hint').inner_text()
     page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
@@ -216,15 +218,15 @@ with sync_playwright() as p:
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='keep'
     page.evaluate('()=>{window.confirm=window.savedConfirm}')
     page.keyboard.press('d');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
-    page.keyboard.press('a');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
-    page.keyboard.press('s');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
+    page.keyboard.press('Delete');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    page.keyboard.press('Backspace');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
     page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true'
     page.locator('[data-view="waterfall"]').click();assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
     page.locator('#selection-clear').click() if page.locator('#selection-clear').is_visible() else None
     assert page.locator('#selected-actions').is_hidden()
-    assert 'D Keep' in page.locator('#view-hint').inner_text() and 'S Clear mark' in page.locator('#view-hint').inner_text()
+    assert 'D Keep' in page.locator('#view-hint').inner_text() and 'Backspace / S Clear mark' in page.locator('#view-hint').inner_text()
     page.locator('.tile[data-id="3"] img').click()
     assert page.locator('#inspect-dialog.waterfall-inspect').is_visible()
     assert page.locator('#inspect-image').get_attribute('alt')=='03-stripes.png'
@@ -243,7 +245,7 @@ with sync_playwright() as p:
     page.keyboard.press('Control+z')
     page.locator('.tile[data-id="3"] img').click(modifiers=['Control'])
     page.locator('.tile[data-id="4"] img').click(modifiers=['Control'])
-    page.keyboard.press('r');assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
+    page.keyboard.press('Delete');assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
     page.keyboard.press('Control+z')
     page.locator('.tile[data-id="3"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==1
     page.locator('.tile[data-id="4"] img').click(modifiers=['Shift']);assert page.locator('.tile.picked').count()==2
