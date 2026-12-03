@@ -5,3 +5,6 @@ dist/
 *.log
 *.zip
 __pycache__/
+
+/src/local-runtime/
+/src/.local-runtime-stage/
