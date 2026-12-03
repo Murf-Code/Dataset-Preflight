@@ -1,3 +1,17 @@
+# v0.10.9 — Visible, reversible manual decisions
+
+- Keep (lime), Removed (red), explicitly Undecided (white), and untouched (muted Not reviewed) have distinct persistent indicators. Untouched and explicitly Undecided remain AI eligible.
+- Individual decision changes are deliberate and immediate, without a browser-native confirmation that can be suppressed inside the Civitai iframe. Bulk Keep protection remains in place. Undo restores the previous decision and whether it was explicitly reviewed.
+- Quick Review displays the current decision and a persistent decision label in its thumbnail rail.
+
+# v0.10.8 — Interactive dataset statistics
+
+- Seven clickable counters: Images, Flagged, Keep, Removed, AI eligible, Repeated tags, Duplicate images. Reference scores and Proposed removed from the header; reference import remains advanced.
+- Counters open the existing Waterfall view with the matching filter. Repeated tags counts occurrences and shows only affected tags in yellow. Duplicate images counts unresolved duplicate members and copies explicitly removed by duplicate removal. Resolved survivors are unmarked.
+- Earlier accessible stages use lime outlines and labels, without implying that unfinished work is complete.
+- Minimum caption words moved beside the optional trigger word in Caption Health.
+- No persistent storage or paid API changes. Live provider availability and pricing still need verification.
+
 # v0.10.7 — Balanced model selector and simpler AI review
 
 - Added Claude Sonnet 4.6 (`anthropic/claude-sonnet-4.6`) as a second High-cost vision candidate, making ten model cards. OpenRouter lists image input and text output; Civitai access and Buzz pricing remain unverified. NSFW compatibility remains unverified.

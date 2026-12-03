@@ -48,6 +48,15 @@ with sync_playwright() as p:
     assert '1\nDuplicates removed' in page.locator('#caption-audit-stats').inner_text()
     page.screenshot(path=str(root/'dataset-preflight-caption-preview.png'),full_page=True)
     page.locator('[data-stage="3"]').click();assert page.locator('#grade-plan-preview').inner_text().startswith('4 images ready for AI review');assert page.locator('#grade-repeat,#grade-limit,#grade-maxquote,#grade-reservation').count()==0
+    assert page.locator('[data-stage="1"]').is_enabled() and page.locator('[data-stage="2"]').is_enabled()
+    page.wait_for_timeout(250)
+    assert page.locator('[data-stage="1"] .step-num').evaluate("e=>getComputedStyle(e).borderTopColor")=='rgb(176, 255, 0)'
+    assert page.locator('[data-stage="2"] .step-num').evaluate("e=>getComputedStyle(e).borderTopColor")=='rgb(176, 255, 0)'
+    assert page.locator('.caption-audit #caption-min').count()==1
+    page.locator('[data-stat="repeated-tags"]').click();assert page.locator('#filter').input_value()=='repeated-tags';assert page.locator('.tile').count()==1;assert page.locator('.tile mark').inner_text()=='ABSTRACT'
+    page.locator('[data-stat="duplicate-images"]').click();assert page.locator('.tile').count()==2
+    page.locator('[data-stat="all"]').click();assert page.locator('.tile').count()==4
+    page.locator('[data-stage="3"]').click()
     page.screenshot(path=str(root/'dataset-preflight-settings-preview.png'),full_page=True)
     page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
     page.locator('[data-stage="1"]').click();assert page.locator('.dupe-group').count()>=1
@@ -107,6 +116,9 @@ with sync_playwright() as p:
     assert 'No basic flags' in page.locator('.tile[data-id="1"]').inner_text()
     assert 'Short caption' in page.locator('.tile[data-id="2"]').inner_text()
     assert page.locator('#filter option[value=duplicates]').get_attribute('hidden') is not None
+    page.locator('[data-stat="duplicate-images"]').click();assert page.locator('.tile').count()==1;assert page.locator('.tile .removed-duplicate-label').inner_text()=='Removed duplicate'
+    page.locator('[data-stat="poor"]').click();assert page.locator('.tile.poor').count()==1
+    page.locator('[data-stat="all"]').click()
     page.locator('#undo-review').click();page.locator('#filter').select_option('duplicates');assert page.locator('.tile').count()==2
     assert page.locator('.tile .duplicate-label').all_text_contents()==['Duplicate','Duplicate']
     assert page.locator('.tile .duplicate-label').first.evaluate('e=>getComputedStyle(e).color')==page.locator('.stat b').first.evaluate('e=>getComputedStyle(e).color')
@@ -195,8 +207,12 @@ with sync_playwright() as p:
     page.mouse.move(bounds['x']+bounds['width']*.8,bounds['y']+bounds['height']*.4);page.wait_for_timeout(300)
     assert right.evaluate("el=>Number(getComputedStyle(el).opacity)>.95")
     page.screenshot(path=str(root/'dataset-preflight-quick-preview.png'),full_page=True)
-    # Existing Keep: choosing Poor must ask, and declining keeps the same image.
-    page.once('dialog',lambda d:d.dismiss());page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    # Explicit single-image changes work even when browser confirmation is unavailable.
+    page.evaluate('()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}');page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
+    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
+    page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='keep'
+    page.evaluate('()=>{window.confirm=window.savedConfirm}')
     page.keyboard.press('ArrowRight');assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
     page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('ArrowDown');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
@@ -258,7 +274,16 @@ with sync_playwright() as p:
     assert page.locator('.tile .glass-inspect').count()==4
     tile=page.locator('.tile[data-id="1"]');frame=tile.locator('.tile-glass-frame').bounding_box();top=tile.locator('.glass-inspect').bounding_box()
     assert abs(top['height']/frame['height']-.15)<.015
+    assert tile.get_attribute('data-review-state')=='untouched'
+    tile.locator('.glass-auto').click();assert tile.get_attribute('data-review-state')=='auto';assert tile.locator('.decision-status').inner_text()=='UNDECIDED'
+    assert tile.locator('.glass-auto').get_attribute('aria-pressed')=='true'
+    page.locator('#undo-review').click();assert tile.get_attribute('data-review-state')=='untouched'
     tile.locator('.glass-keep').click();assert tile.evaluate("e=>e.classList.contains('protected')")
+    assert tile.locator('.decision-status').inner_text()=='KEEP'
+    tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='poor';assert tile.locator('.decision-status').inner_text()=='REMOVED'
+    tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='keep'
+    tile.locator('.glass-auto').click();assert tile.get_attribute('data-review-state')=='auto'
+    page.locator('#undo-review').click();assert tile.get_attribute('data-review-state')=='keep'
     page.locator('.tile[data-id="2"] .glass-poor').click()
     page.locator('#filter').select_option('keep');assert page.locator('#remove-all').is_disabled()
     page.locator('#filter').select_option('all');assert page.locator('#keep-all').inner_text()=='Keep all (2)'

@@ -27,7 +27,9 @@ export function isTagCaption(c=''){
   return true;
  });
 }
-export function duplicateTags(c=''){if(!isTagCaption(c))return [];const seen=new Set(),dupes=new Map();for(const raw of c.split(',')){const k=tagKey(raw);if(!k)continue;if(seen.has(k)){if(!dupes.has(k))dupes.set(k,raw.trim())}else seen.add(k)}return [...dupes.values()]}
+// Preserve each removed occurrence (including its original spelling) for the cleanup report.
+export function repeatedTagEntries(c=''){if(!isTagCaption(c))return [];const seen=new Set(),repeated=[];for(const raw of c.split(',')){const k=tagKey(raw);if(!k)continue;if(seen.has(k))repeated.push(raw.trim());else seen.add(k)}return repeated}
+export function duplicateTags(c=''){const unique=new Map();for(const tag of repeatedTagEntries(c)){const k=tagKey(tag);if(!unique.has(k))unique.set(k,tag)}return [...unique.values()]}
 export function dedupeTags(c=''){if(!duplicateTags(c).length)return c;const seen=new Set();return c.split(',').filter(raw=>{const k=tagKey(raw);if(!k)return true;if(seen.has(k))return false;seen.add(k);return true}).join(',')}
 export function hasTrigger(c='',trigger=''){const term=tagKey(trigger);if(!term)return true;const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');return new RegExp('(?:^|[^\\p{L}\\p{N}_])'+escaped+'(?=$|[^\\p{L}\\p{N}_])','u').test(tagKey(c))}
 export function captionIssues(c='',min=3,trigger=''){const repeats=duplicateTags(c);return [captionFlag(c,min),repeats.length?`Repeated tags: ${repeats.join(', ')}`:null,!hasTrigger(c,trigger)?'Missing trigger word':null].filter(Boolean)}
