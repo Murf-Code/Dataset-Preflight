@@ -61,7 +61,7 @@ with sync_playwright() as p:
     assert page.locator('.caption-audit #caption-min').count()==1
     page.locator('[data-stat="repeated-tags"]').click();assert page.locator('#filter').input_value()=='repeated-tags';assert page.locator('.tile').count()==1;assert page.locator('.tile mark').inner_text()=='ABSTRACT'
     page.locator('[data-stat="duplicate-images"]').click();assert page.locator('.tile').count()==2
-    page.locator('[data-stat="all"]').click();assert page.locator('.tile').count()==4
+    page.locator('[data-stat="all"]').click();assert page.locator('[data-panel="0"]').is_visible();assert page.locator('[data-stat="all"]').get_attribute('aria-pressed')=='true'
     page.locator('[data-stage="3"]').click()
     page.screenshot(path=str(root/'dataset-preflight-settings-preview.png'),full_page=True)
     page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
@@ -99,6 +99,7 @@ with sync_playwright() as p:
     bulk=page.locator('[data-dupe-bulk]');assert bulk.count()==2
     top_continue=page.locator('#dupe-continue-top')
     assert top_continue.is_hidden()
+    assert page.locator('#dupe-success').is_hidden()
     assert bulk.first.inner_text()=='Remove all selected images (1)'
     group=page.locator('.dupe-group').first;checks=group.locator('input[type=checkbox]')
     checks.nth(0).check();assert 'Leave at least one' in page.locator('#dupe-bulk-count').inner_text()
@@ -108,8 +109,11 @@ with sync_playwright() as p:
     page.evaluate("()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}") # emulates sandbox-suppressed confirm
     bulk.last.click();assert page.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text();assert 'resolved' in group.inner_text();assert checks.first.is_disabled();assert bulk.last.is_disabled();assert page.locator('#dupe-undo').is_visible();assert page.locator('[data-dupe-undo]').last.is_visible()
     assert top_continue.is_visible() and top_continue.is_enabled()
+    assert page.locator('#dupe-success-title').inner_text()=='ALL DUPLICATES RESOLVED.'
+    assert page.locator('#dupe-success').is_visible()
     page.locator('[data-dupe-undo]').last.click();assert checks.count()==2
     assert top_continue.is_hidden()
+    assert page.locator('#dupe-success').is_hidden()
     bulk.first.click();assert page.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text()
     page.evaluate("()=>{window.confirm=window.savedConfirm}")
     page.locator('#dupe-undo').click();assert checks.nth(1).is_enabled();assert bulk.first.is_enabled()
@@ -136,7 +140,7 @@ with sync_playwright() as p:
     assert page.locator('#filter option[value=duplicates]').get_attribute('hidden') is not None
     page.locator('[data-stat="duplicate-images"]').click();assert page.locator('.tile').count()==1;assert page.locator('.tile .removed-duplicate-label').inner_text()=='Removed duplicate';assert 'Short caption' in page.locator('.tile[data-id="2"]').inner_text()
     page.locator('[data-stat="poor"]').click();assert page.locator('.tile.poor').count()==1
-    page.locator('[data-stat="all"]').click()
+    page.locator('[data-filter="all"]').click()
     page.locator('#undo-review').click();page.locator('#filter').select_option('duplicates');assert page.locator('.tile').count()==2
     assert page.locator('.tile .duplicate-label').all_text_contents()==['Duplicate','Duplicate']
     assert page.locator('.tile .duplicate-label').first.evaluate('e=>getComputedStyle(e).color')==page.locator('.stat b').first.evaluate('e=>getComputedStyle(e).color')
@@ -234,7 +238,7 @@ with sync_playwright() as p:
     page.locator('[data-stat="poor"]').click()
     assert third.locator('.decision-status').inner_text()=='REMOVED'
     third.get_by_role('button',name='Restore image').click()
-    page.locator('[data-stat="all"]').click();third.focus()
+    page.locator('[data-filter="all"]').click();third.focus()
     assert third.locator('.decision-status').count()==0
     page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('e');assert page.locator('.tile').filter(has_text='03-stripes.png').evaluate('(n)=>n===document.activeElement')
@@ -414,7 +418,7 @@ with sync_playwright() as p:
     page.locator('[data-stat="poor"]').click()
     assert tile.locator('.decision-status').inner_text()=='REMOVED'
     tile.get_by_role('button',name='Restore image').click()
-    page.locator('[data-stat="all"]').click()
+    page.locator('[data-filter="all"]').click()
     tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='keep'
     second=page.locator('.tile[data-id="2"]')
     second.locator('.glass-poor').click()
