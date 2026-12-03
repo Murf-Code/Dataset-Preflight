@@ -213,3 +213,5 @@ section[data-panel="3"],.ai-submit-panel{min-width:0;max-width:100%;box-sizing:b
 .ai-submit-panel #grade-status,.ai-submit-panel #grade-readiness,#grade-unknown-note{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-overflow:clip;box-sizing:border-box}
 
 .model-test-panel{margin:16px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#202020;min-width:0;overflow-wrap:anywhere}.model-test-panel h3{font-size:18px}.model-test-panel p{font-size:12px}.model-test-panel #model-test-summary p{padding:6px 0;margin:0;border-bottom:1px solid var(--line)}.model-test-panel #model-test-image{font-weight:750;color:var(--accent)}.model-test-panel button{white-space:normal;max-width:100%}
+
+.model-test-approval{padding:12px;margin:12px 0;border:1px solid var(--accent);border-radius:8px}.model-test-approval strong{font-size:20px;color:var(--accent)}#model-test-status{white-space:normal;overflow-wrap:anywhere}#model-test-summary{max-height:360px;overflow-y:auto}#model-test-preview:not([hidden]){display:block;margin:12px 0;border-radius:8px}
