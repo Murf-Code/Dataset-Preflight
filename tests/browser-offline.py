@@ -123,7 +123,10 @@ with sync_playwright() as p:
     page.mouse.move(1,1);page.wait_for_timeout(250);assert ordinary.evaluate("b=>getComputedStyle(b,'::after').opacity")=='0'
     bulk.first.scroll_into_view_if_needed();page.screenshot(path=str(root/'dataset-preflight-duplicates-0.9.5.png'),full_page=True)
     page.locator('.dupe-group').first.get_by_role('button',name='Remove selected images',exact=True).click();assert group.locator('.dupe-item').count()==1;assert '01-bird.png' in group.inner_text();assert group.get_by_role('button',name='↶ Undo').is_visible()
+    # A stale explicit removal filter must not leak into normal review after duplicate cleanup.
+    page.evaluate("()=>document.querySelector('#filter').value='poor'")
     top_continue.click();assert page.locator('[data-panel="2"]').is_visible();assert page.locator('.tile.poor').count()==0
+    assert page.locator('#filter').input_value()=='all'
     # Resolved duplicates clear the badge and duplicate filter; unrelated caption issues survive.
     page.locator('[data-filter="all"]').click()
     assert page.locator('.tile .duplicate-label').count()==0
