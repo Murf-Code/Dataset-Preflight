@@ -159,9 +159,13 @@ main:has(>section[data-panel="0"]:not([hidden])) .stat b{font-size:19px}
 .inspect-actions kbd{font-size:10px;color:var(--muted);margin-left:5px}
 
 /* Guide the first transition after import without flashing the button label. */
-[data-panel="0"] [data-go="1"].upload-ready-aura:not(:disabled){animation:upload-ready-pulse 1.8s ease-in-out infinite}
+#upload-continue.upload-ready-aura:not(:disabled){position:relative;isolation:isolate;overflow:visible;box-shadow:0 0 12px #b0ff0090,0 0 24px #b0ff0050;animation:upload-continue-pulse 1.8s ease-in-out infinite}
+@keyframes upload-continue-pulse{0%,100%{box-shadow:0 0 0 3px #b0ff0050,0 0 12px #b0ff0090,0 0 24px #b0ff0050}50%{box-shadow:0 0 0 7px #b0ff0038,0 0 24px #b0ff00c0,0 0 42px #b0ff0080}}
+#upload-continue.upload-ready-aura:not(:disabled)::before{content:'';position:absolute;inset:-3px;border:2px solid #c8ff56;border-radius:inherit;pointer-events:none;animation:upload-continue-ring 1.8s ease-out infinite}
+@keyframes upload-continue-ring{0%{transform:scale(1);opacity:.95}85%,100%{transform:scale(1.08,1.28);opacity:0}}
+section[data-panel="0"]{animation:none}
 @keyframes upload-ready-pulse{0%,100%{box-shadow:0 0 0 0 rgba(176,255,0,.42),0 0 7px rgba(176,255,0,.28)}50%{box-shadow:0 0 0 7px rgba(176,255,0,.13),0 0 24px rgba(176,255,0,.58)}}
-@media(prefers-reduced-motion:reduce){[data-panel="0"] [data-go="1"].upload-ready-aura:not(:disabled){animation:none!important;box-shadow:0 0 0 3px rgba(176,255,0,.3),0 0 12px rgba(176,255,0,.35)}}
+@media(prefers-reduced-motion:reduce){#upload-continue.upload-ready-aura:not(:disabled){animation:none!important;box-shadow:0 0 0 3px #b0ff0060,0 0 18px #b0ff0090}#upload-continue.upload-ready-aura:not(:disabled)::before{animation:none!important;opacity:.65}}
 
 .dupe-toolbar #dupe-continue-top{margin-left:auto}
 @media(max-width:600px){.dupe-toolbar #dupe-continue-top{flex:1 1 100%;margin-left:0}}

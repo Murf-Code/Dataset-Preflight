@@ -28,7 +28,7 @@ with sync_playwright() as p:
     html=(root/'index.html').read_text();html=re.sub(r'<link[^>]+href="./src/style.css"[^>]*>',lambda _: '<style>'+(root/'src/style.css').read_text()+'</style>',html);html=re.sub(r'<script type="module" src="./src/app.js"></script>','',html);page.set_content(html)
     page.evaluate('(url)=>import(url).then(()=>true)',module_url(root/'src/app.js'))
     assert page.locator('[data-stage="3"]').is_disabled()
-    assert page.locator('[data-panel="0"] [data-go="1"]').evaluate("e=>getComputedStyle(e).animationName!=='upload-ready-pulse'")
+    assert page.locator('#upload-continue').evaluate("e=>getComputedStyle(e).animationName==='none'")
     for width,height in [(1280,720),(1360,640)]:
         page.set_viewport_size({'width':width,'height':height})
         page.wait_for_timeout(220)
@@ -41,8 +41,13 @@ with sync_playwright() as p:
     # Exercise the new drop target, including the data-transfer file fallback.
     page.evaluate('''files=>{const dt=new DataTransfer();for(const f of files)dt.items.add(new File([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],f.name,{type:f.mime}));const target=document.querySelector('#upload-dropzone');target.dispatchEvent(new DragEvent('dragenter',{dataTransfer:dt,bubbles:true,cancelable:true}));if(!target.classList.contains('dragging'))throw Error('Drop highlight missing');target.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}''',[dict(name=n,mime=m,data=base64.b64encode(b).decode()) for n,m,b in files]);page.wait_for_function("document.querySelector('#status').textContent.includes('Loaded 4 images')")
     assert not page.locator('#upload-dropzone').evaluate("e=>e.classList.contains('dragging')")
-    next_button=page.locator('[data-panel="0"] [data-go="1"]')
-    assert next_button.evaluate("e=>!e.disabled&&getComputedStyle(e).animationName==='upload-ready-pulse'")
+    next_button=page.locator('#upload-continue')
+    assert next_button.evaluate("e=>!e.disabled&&getComputedStyle(e).animationName==='upload-continue-pulse'")
+    assert next_button.evaluate("e=>getComputedStyle(e,'::before').animationName==='upload-continue-ring'")
+    assert page.locator('#upload-dropzone').evaluate("e=>getComputedStyle(e).animationName==='none'")
+    assert page.locator('[data-panel="0"]').evaluate("e=>getComputedStyle(e).animationName==='none'")
+    # Sample both ends of the animation to verify the actual shadow changes.
+    assert next_button.evaluate("e=>{const a=e.getAnimations().find(a=>a.animationName==='upload-continue-pulse');a.pause();a.currentTime=0;const start=getComputedStyle(e).boxShadow;a.currentTime=900;const peak=getComputedStyle(e).boxShadow;a.play();return start!==peak}")
     page.emulate_media(reduced_motion='reduce')
     assert next_button.evaluate("e=>getComputedStyle(e).animationName==='none'&&getComputedStyle(e).boxShadow!=='none'")
     page.emulate_media(reduced_motion='no-preference')
@@ -50,7 +55,7 @@ with sync_playwright() as p:
     page.locator('#trigger-word').fill('gold bird');page.locator('#trigger-word').press('Tab')
     assert '3\nMissing trigger' in page.locator('#caption-audit-stats').inner_text()
     page.locator('#audit-review').click();assert page.locator('[data-panel="2"]').is_visible();assert page.locator('#filter').input_value()=='captions';assert page.locator('.tile').count()==3
-    page.locator('[data-stage="0"]').click();assert not next_button.evaluate("e=>e.classList.contains('upload-ready-aura')");page.locator('#trigger-word').fill('');page.locator('#trigger-word').press('Tab')
+    assert not next_button.evaluate("e=>e.classList.contains('upload-ready-aura')");page.locator('[data-stage="0"]').click();assert next_button.evaluate("e=>e.classList.contains('upload-ready-aura')");page.locator('#trigger-word').fill('');page.locator('#trigger-word').press('Tab')
     assert '1\nDuplicates removed' in page.locator('#caption-audit-stats').inner_text()
     page.screenshot(path=str(root/'dataset-preflight-caption-preview.png'),full_page=True)
     page.locator('[data-stage="3"]').click();assert page.locator('#grade-plan-preview').inner_text().startswith('4 images ready for AI review');assert page.locator('#grade-repeat,#grade-limit,#grade-maxquote,#grade-reservation').count()==0
