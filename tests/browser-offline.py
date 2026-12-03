@@ -201,6 +201,26 @@ with sync_playwright() as p:
     assert 'W / ↑ Inspect' in page.locator('#view-hint').inner_text()
     page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    # Stale rail selection must not override the active image; inspect Skip advances.
+    page.locator('.rail-image[data-image-id="3"]').click(modifiers=['Control'])
+    page.keyboard.press('Control+Delete')
+    assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
+    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
+    assert page.locator('.rail-image[data-image-id="3"]').get_attribute('data-review-state')=='untouched'
+    page.keyboard.press('Control+z')
+    page.keyboard.press('w');assert page.locator('#inspect-dialog').is_visible()
+    page.locator('#inspect-skip').click()
+    assert page.locator('#quick-image').get_attribute('alt')=='02-bird-copy.png'
+    page.keyboard.press('Control+z')
+    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    page.locator('[data-view="waterfall"]').click()
+    if page.locator('#selection-clear').is_visible(): page.locator('#selection-clear').click()
+    before=page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")
+    page.locator('[data-view="waterfall"]').focus()
+    page.keyboard.press('Delete')
+    assert page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")==before
+    page.locator('[data-view="quick"]').click()
+    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     frame=page.locator('#quick-frame');frame.scroll_into_view_if_needed();bounds=frame.bounding_box();left=frame.locator('[data-quick="poor"]');right=frame.locator('[data-quick="keep"]');bottom=frame.locator('[data-quick="auto"]')
     top=frame.locator('[data-quick-inspect]');assert abs(top.bounding_box()['height']/bounds['height']-.15)<.01
     top.click();assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
@@ -239,6 +259,9 @@ with sync_playwright() as p:
     assert not page.locator('#inspect-dialog').is_visible()
     assert page.locator('#selected-actions').is_visible()
     assert page.locator('#selection-count').inner_text()=='2 selected'
+    before=page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")
+    page.evaluate("()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',ctrlKey:true,repeat:true,bubbles:true,cancelable:true}))")
+    assert page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")==before
     page.locator('#remove-selected').click()
     assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
     assert page.locator('#selected-actions').is_hidden()
