@@ -1,3 +1,17 @@
+# v0.10.6 — Curated AI models and clear paid review
+
+- Caption/Tag Handling cards appear next to model selection on desktop and immediately below on narrow screens.
+- Nine named vision candidates with relative cost and intended use on selectable cards. Qwen3.8 Flash and Qwen4 Max added; Gemini 3.1 Flash Lite is the sole Gemini preset. No custom model IDs. Relative tiers are preliminary, not actual Buzz quotes or benchmark results.
+- All models remain unverified for NSFW through Civitai; the NSFW switch disables them without provider fallback.
+- Stage 04: choose model and caption permissions, confirm review right here if needed, allow AI review, click **Get AI price quote**, then **Approve quote & run AI assessment**. Every call needs separate approval. Keep and Remove are excluded; untouched images remain Undecided. Skip AI is separate. Unfinished requirements are highlighted in lime; privacy details are expandable.
+- A readiness message explains missing consent, review confirmation, host connection, eligible images or conflicting reservation/quote settings. Live inference and native ZIP delivery remain unverified.
+
+# v0.10.5 — Model selection and AI eligibility
+
+- Only Undecided images are eligible for paid assessment. Keep and Remove are excluded.
+- Provider-neutral caption and review text. Grok, GPT-4o and Gemini presets plus custom OpenRouter/AIR vision IDs. Civitai access is not live-verified.
+- NSFW dataset switch disables unverified models (all current presets and custom IDs). No mature compatibility is asserted, no automatic model fallback, and no upload or paid submit in this mode until a verified compatibility entry is available. Local review/export remain available.
+
 # v0.10.4 — Review workspace and automatic tag cleanup
 
 All imported images begin Undecided (internal `auto`). Duplicate survivors and automatically cleaned captions stay Undecided unless explicitly marked Keep or Remove. Only eligible Undecided images enter paid grading. Caption permissions are prominent selectable cards; filters are stage-aware. The quote action is primary and Skip AI secondary. Navigation progress is separate from completion. Button proximity highlighting starts at 60 CSS pixels.

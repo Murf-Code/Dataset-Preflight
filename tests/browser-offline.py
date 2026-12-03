@@ -126,7 +126,41 @@ with sync_playwright() as p:
     assert page.locator('[data-stage="4"]').get_attribute('aria-current')=='step'
     page.locator('[data-stage="3"] .step-num').click();assert page.locator('[data-panel="3"]').is_visible()
     assert page.locator('#ai-review-gate').is_visible();assert page.locator('#grade-prepare').is_disabled()
+    assert page.locator('#ai-review-gate').evaluate("el=>el.classList.contains('needs-attention')")
+    assert page.locator('#ai-consent-step').evaluate("el=>el.classList.contains('needs-attention')")
+    page.locator('#ai-review-confirm').check();assert page.locator('#ai-review-gate').is_hidden()
+    assert page.locator('#review-confirm').is_checked()
+    page.locator('#grade-consent').check();assert not page.locator('#ai-consent-step').evaluate("el=>el.classList.contains('needs-attention')")
+    assert 'Open this app inside Civitai' in page.locator('#grade-readiness').inner_text();assert page.locator('#grade-prepare').is_disabled()
+    page.locator('#grade-consent').uncheck()
+    page.locator('[data-stage="2"]').click();page.locator('#review-confirm').uncheck();page.locator('[data-stage="3"]').click()
+    assert page.locator('#ai-review-gate').is_visible()
     assert page.locator('#ai-filter-label').is_hidden()
+    assert page.locator('#grade-model-preset').input_value()=='x-ai/grok-4.1-fast'
+    page.locator('input[name=model-choice][value="openai/gpt-4o"]').check()
+    assert page.locator('#grade-models').input_value()=='openai/gpt-4o'
+    assert page.locator('#grade-model-preset option').count()==9
+    assert page.locator('#grade-model-preset option[value="custom"]').count()==0
+    assert page.locator('#grade-models').get_attribute('type')=='hidden'
+    assert page.locator('.model-card').count()==9
+    model_box=page.locator('.model-selector').bounding_box();caption_box=page.locator('#caption-permissions').bounding_box()
+    assert caption_box['x']>=model_box['x']+model_box['width']-1,(model_box,caption_box)
+    assert abs(caption_box['y']-model_box['y'])<30,(model_box,caption_box)
+    assert page.locator('.cost-low').count()==6
+    assert page.locator('.cost-medium').count()==2
+    assert page.locator('.cost-high').count()==1
+    for model in ['google/gemini-3.1-flash-lite','qwen/qwen3.8-flash','qwen/qwen4-max','openai/gpt-4.1-mini','qwen/qwen3-vl-32b-instruct','mistralai/mistral-small-3.2-24b-instruct','anthropic/claude-haiku-4.5']:
+        page.locator('input[name=model-choice][value="'+model+'"]').check()
+        assert page.locator('#grade-models').input_value()==model
+    page.locator('#grade-nsfw').check()
+    assert page.locator('#grade-model-preset option:disabled').count()==9
+    assert page.locator('#grade-prepare').is_disabled()
+    assert page.locator('#mature-model-note').is_visible()
+    assert page.locator('#model-cards input:disabled').count()==9
+    page.locator('#grade-nsfw').uncheck()
+    assert page.locator('#grade-model-preset option:disabled').count()==0
+    assert page.locator('#grade-model-preset').input_value()=='anthropic/claude-haiku-4.5'
+    page.locator('input[name=model-choice][value="x-ai/grok-4.1-fast"]').check()
     assert page.locator('#caption-permissions input[type=radio]').count()==3
     page.locator('input[name=caption-permission][value=edit]').check();assert page.locator('#grade-caption-mode').input_value()=='edit'
     page.locator('input[name=caption-permission][value=image-only]').check();assert page.locator('#grade-caption-mode').input_value()=='image-only'
