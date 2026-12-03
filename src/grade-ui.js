@@ -11,7 +11,7 @@ const skippableGrade=r=>r.settlementStatus==='reported'&&r.status==='unrated'&&(
 const MAX_CONSECUTIVE_UNRATED=2;
 const $=id=>document.getElementById(id);
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-export function setupGrading({bridge,getRows,getFile,save,onChange,setBusy,isBusy,isReviewed=()=>true,getCaptionMin=()=>3,requireVisionDiagnostic=false,journal=createCompatibleAttemptJournal(),challengeFactory=makeVisionChallenge,modelTestDelay=delay}){
+export function setupGrading({bridge,getRows,getFile,save,onChange,setBusy,isBusy,isReviewed=()=>true,getCaptionMin=()=>3,requireVisionDiagnostic=false,allowModelSweep=true,journal=createCompatibleAttemptJournal(),challengeFactory=makeVisionChallenge,modelTestDelay=delay}){
  let jobs=[],results=[],active=null,working=false,stopped=false,experiment=null,modelTest=null,modelTestBytes=null,lastTestUploadAt=null,modelTestStatus='No model tests started.',modelTestWorking=false;const urls=new Map(),mediaInfo=new Map(),verifiedModels=new Set(),acknowledgedAttempts=new Set();let journalError='';
  const readContext=()=>normalizeContext({training_purpose:$('grade-purpose').value,dataset_description:$('grade-description').value,grading_preferences:$('grade-instructions').value});
  const readCaptionSettings=()=>{const captionMode=normalizeCaptionMode($('grade-caption-mode').value);return {trigger:$('trigger-word').value.trim(),captionMode,...(captionMode==='image-only'?{}:{captionMin:Math.max(1,Math.min(30,Math.floor(Number(getCaptionMin())||3)))})}};
@@ -41,7 +41,7 @@ export function setupGrading({bridge,getRows,getFile,save,onChange,setBusy,isBus
  const message=s=>{$('grade-status').textContent=s;if(modelTestWorking||active?.modelTest){modelTestStatus=s;$('model-test-status').textContent=s}};
  const testModels=MODEL_PRESETS.map(m=>m.id);
  const MODEL_TEST_GAP_MS=10000,MODEL_TEST_QUOTE_GAP_MS=1500;
- const testAllowed=()=>bridge.connected&&$('model-test-consent').checked&&!matureMode();
+ const testAllowed=()=>allowModelSweep&&bridge.connected&&$('model-test-consent').checked&&!matureMode();
  const testResults=()=>results.filter(r=>r.kind==='model-test'&&r.testRunId===modelTest?.runId);
  const tested=model=>testResults().some(r=>r.model===model);
  const visionPassed=r=>r.reason==='vision_diagnostic_passed'&&!unresolved(r);
@@ -64,6 +64,7 @@ export function setupGrading({bridge,getRows,getFile,save,onChange,setBusy,isBus
 
  function renderModelTest(){
   const remaining=testModels.filter(m=>!tested(m)).length;
+  if(!allowModelSweep){$('model-test-status').textContent='Paid model sweeps paused pending Civitai image-delivery investigation.';$('model-test-prepare').disabled=true;$('model-test-consent').disabled=true;$('model-test-approval').hidden=true;$('model-test-stop').hidden=true;$('model-test-export').hidden=true;return}
   $('model-test-consent').disabled=working||!!active||isBusy();
   $('model-test-prepare').disabled=working||!!active||isBusy()||!testAllowed()||!remaining||!!journalError||results.some(blocksPayment);
   $('model-test-prepare').hidden=!!active;
@@ -100,6 +101,7 @@ export function setupGrading({bridge,getRows,getFile,save,onChange,setBusy,isBus
   if(active?.diagnostic){await runVision();return}
   if(active?.modelTest)throw Error('Use the approval button in Model Testing');
   if(!active?.batch||stopped)throw Error('No authorized estimate');
+  if(!visionVerified())throw Error('Pass the synthetic vision diagnostic for each selected model first');
   const approved=active;active=null;
   let spent=0,done=0,rated=0,unrated=0,lastUnrated='',q=approved.first;
   const failureStreak=new Map();
@@ -132,14 +134,14 @@ export function setupGrading({bridge,getRows,getFile,save,onChange,setBusy,isBus
  }
  async function modelQuote(model,body){
   const {snapshot}=await testHostRequest(model,'ESTIMATE_WORKFLOW','ESTIMATE_RESULT',{body});
-  if(snapshot?.errorCode||snapshot?.error){const e=Error(String(snapshot.errorCode||snapshot.error));Object.assign(e,retryInfo(snapshot));throw e}
+  if(snapshot?.errorCode||snapshot?.error){const detail=snapshot.error&&typeof snapshot.error==='object'?snapshot.error:{};const e=Error([snapshot.errorCode,typeof snapshot.error==='string'?snapshot.error:null,detail.code,detail.message,detail.statusCode,detail.status].filter(v=>typeof v==='string'||typeof v==='number').join(' ')||'Host estimate error');Object.assign(e,retryInfo(snapshot),retryInfo(detail));if(detail.status===429)e.statusCode=429;throw e}
   if(snapshot?.stepQuote||snapshot?.overBudget===true)throw Error('Host requires additional authorization');
   const price=quoteCost(snapshot);if(price>DIAGNOSTIC_RESERVATION)throw Error('Quote exceeds the 30 Buzz diagnostic reservation');return price;
  }
  function quoteInterrupted(e){return e.retryAfter!=null||e.retryAfterMs!=null||e.statusCode===429||/429|throttl|rate.?limit|too many requests|timeout|network|temporar/i.test(e.message)}
  function modelRecord(model,media){return {kind:'model-test',testRunId:modelTest.runId,...modelTest.image,expected:modelTest.expected,model,rubricVersion:VISION_VERSION,captionIncluded:false,captionMode:'image-only',media}}
  async function prepareModelTest(){
-  noPending();if(!testAllowed())throw Error('Accept synthetic model test consent in SFW mode');
+  noPending();if(!allowModelSweep)throw Error('Paid model sweeps are paused pending investigation');if(!testAllowed())throw Error('Accept synthetic model test consent in SFW mode');
   stopped=false;active=null;jobs=[];
   if(!modelTest){
    const challenge=await challengeFactory($('model-test-preview'));
