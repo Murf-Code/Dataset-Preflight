@@ -1,6 +1,6 @@
 ## Review controls (current)
 
-Waterfall: Remove / Keep / Inspect. Click an image to enlarge it; Ctrl/Cmd-click or Shift-click selects images for the contextual toolbar. Quick Review: Remove / Keep / Skip, with Inspect above. The enlarged review viewer has Remove / Skip / Keep. Skip clears any manual mark, does not persist a separate status, and advances the Quick Review queue when used there. Unmarked eligible images can be assessed by AI. Complete exports preserve images not included in the final selection in an Unselected folder.
+Waterfall: Remove / Keep / Inspect. Click an image to enlarge it; Ctrl/Cmd-click or Shift-click selects images for the contextual toolbar. Quick Review: Remove / Keep / Skip, with Inspect above. The enlarged review viewer has Remove / Skip / Keep. Skip clears any manual mark, does not persist a separate status, and advances the Quick Review queue when used there. Unmarked eligible images can be assessed by AI. Complete exports preserve images not included in the final selection in an Unselected folder. Quick Review shortcuts: Left/R Remove, Right/K Keep, Down/S Skip, Up Inspect, Ctrl+Z Undo, Esc Waterfall. Waterfall: K Keep, R Remove, S Clear mark, Enter Inspect, Left/Right move focus, Ctrl+Z Undo. The enlarged review viewer supports K/R/S and Esc.
 
 # v0.10.9 — Visible, reversible manual decisions
 
