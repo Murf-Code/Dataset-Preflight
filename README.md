@@ -1,3 +1,7 @@
+## 0.10.20 — single-image model capability testing
+
+The separate Model Testing panel uses the first eligible unmarked SFW image, fixed by image ID and byte hash for the session. All catalog models are individually quoted against the same image-only input; one explicit approval submits the quoted models once each. A settled model failure or cost above the estimate does not stop other tests. Quote failures are shown as unavailable rather than verified inference failures. Unknown payments, host moderation, daily-limit refusals, and user Stop still pause submissions; after reconciliation, remaining models can be quoted without retrying submitted models. Test results and costs are separate from normal dataset assessments and are included in the AI report. No automatic paid retries; one sample cannot establish universal model accuracy or availability.
+
 ## 0.10.19 — resilient AI review queue
 
 An isolated settled model-output failure no longer cancels the entire queue. Two consecutive unusable responses from the same model pause paid submissions, while a valid rating resets that model's streak. Host restrictions, workflow failures, uncertain settlement and cost overruns retain their hard stops. Long AI messages wrap within the panel. No automatic paid retries.
