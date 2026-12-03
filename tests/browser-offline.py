@@ -412,6 +412,14 @@ with sync_playwright() as p:
             assert actions.count()==15
             assert not actions.evaluate_all(geometry),(width,height,size,actions.evaluate_all(geometry))
         page.locator('[data-view="quick"]').click()
+        viewer=page.locator('#inspect-dialog.review-viewer')
+        assert viewer.is_visible()
+        rect=viewer.bounding_box()
+        fraction=.8 if width>760 and height>620 else .96
+        assert abs(rect['width']-width*fraction)<2 and abs(rect['height']-height*fraction)<2,(width,height,rect)
+        assert abs(rect['x']+rect['width']/2-width/2)<2 and abs(rect['y']+rect['height']/2-height/2)<2
+        assert viewer.evaluate("e=>getComputedStyle(e,'::backdrop').backdropFilter.includes('blur')")
+        assert viewer.evaluate("e=>parseFloat(getComputedStyle(e).borderRadius)>0")
         for i in range(1,6):
             page.locator(f'.rail-image[data-image-id="{i}"]').click()
             page.locator('#quick-image').evaluate('e=>e.decode()')
