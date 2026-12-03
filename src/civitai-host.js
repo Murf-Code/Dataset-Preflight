@@ -9,7 +9,7 @@ export function createBridge(win=window,{origins=HOSTS,timeout=30000,onState=()=
  if(d.type==='BLOCK_INIT'&&typeof d.payload?.blockInstanceId==='string'&&d.payload.blockInstanceId){origin=e.origin;win.parent.postMessage({type:'BLOCK_READY',payload:{height:Math.min(4000,Math.max(40,win.document.documentElement.scrollHeight))}},origin);onState('Civitai host connected');return;}
  if(!origin||typeof d.payload?.requestId!=='string')return;
  const p=pending.get(d.payload.requestId);if(!p||d.type!==(p.response||'SAVE_IMAGE_RESULT'))return;const v=d.payload;
- if(p.response){clearTimeout(p.timer);pending.delete(v.requestId);if('error' in v){const detail=typeof v.error==='string'?v.error.replace(/https?:\/\/\S+|(?:bearer|token|authorization)\s*[:= ]\s*\S+/gi,'[redacted]').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,240):'';p.reject(Error(`${p.type}: host refused request${detail?': '+detail:''}`))}else p.resolve(v);return;}
+ if(p.response){clearTimeout(p.timer);pending.delete(v.requestId);if('error' in v){const detail=typeof v.error==='string'?v.error.replace(/https?:\/\/\S+|\bbearer\s+[A-Za-z0-9._~+\/=-]+|\b(?:token|authorization)\s*[:=]\s*\S+/gi,'[redacted]').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,240):'';p.reject(Error(`${p.type}: host refused request${detail?': '+detail:''}`))}else p.resolve(v);return;}
  if(v.ok!==true&&v.ok!==false&&typeof v.error!=='string')return;
  clearTimeout(p.timer);pending.delete(v.requestId);if('error' in v||v.ok!==true)p.reject(Error(typeof v.error==='string'&&v.error?v.error:'Host refused download'));else p.resolve('host');}
  win.addEventListener('message',receive);
