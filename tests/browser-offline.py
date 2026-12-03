@@ -292,6 +292,38 @@ with sync_playwright() as p:
     assert page.locator('#remove-all').inner_text()=='Remove all (2)'
     page.locator('#remove-all').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==3
     page.locator('#undo-review').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==1
+    # Extreme aspect ratios must never clip an action label or its arrow.
+    page.locator('[data-stage="0"]').click()
+    page.evaluate("()=>{window.confirm=()=>true}")
+    extreme=[]
+    for i,(w,h) in enumerate([(1200,30),(30,1200),(480,480),(640,480),(480,640)]):
+        im=Image.new('RGB',(w,h),(30+i*40,80,120))
+        buf=BytesIO();im.save(buf,format='PNG')
+        extreme.append(dict(name=f'ratio-{i}.png',mimeType='image/png',buffer=buf.getvalue()))
+    page.locator('#files').set_input_files(extreme)
+    page.wait_for_function("document.querySelector('#status').textContent.includes('Loaded 5 images')")
+    page.locator('[data-stage="2"]').click()
+    page.locator('[data-view="waterfall"]').click()
+    assert page.locator('.tile').count()==5
+    geometry="""els=>els.flatMap(b=>{const r=b.getBoundingClientRect();return [...b.children].flatMap(c=>{const q=c.getBoundingClientRect();return q.left<r.left-1||q.right>r.right+1||q.top<r.top-1||q.bottom>r.bottom+1?[b.className+': '+c.textContent]:[]})})"""
+    for width,height in [(1360,1080),(390,844),(320,640)]:
+        page.set_viewport_size({'width':width,'height':height})
+        for size in page.locator('#thumb-size option').evaluate_all('els=>els.map(e=>e.value)'):
+            page.locator('#thumb-size').select_option(size)
+            for img in page.locator('.tile img').all():
+                img.scroll_into_view_if_needed()
+                img.evaluate('e=>e.decode()')
+            actions=page.locator('.tile .glass-action')
+            assert actions.count()==20
+            assert not actions.evaluate_all(geometry),(width,height,size,actions.evaluate_all(geometry))
+        page.locator('[data-view="quick"]').click()
+        for i in range(1,6):
+            page.locator(f'.rail-image[data-image-id="{i}"]').click()
+            page.locator('#quick-image').evaluate('e=>e.decode()')
+            actions=page.locator('#quick-frame .glass-action')
+            assert actions.count()==4
+            assert not actions.evaluate_all(geometry),(width,height,i,actions.evaluate_all(geometry))
+        page.locator('[data-view="waterfall"]').click()
     assert not errors,errors
     browser.close()
 print('PASS: offline Chromium actual UI; import, auto duplicate scan, manual Poor, protected Keep, missing/short captions, review gate, no standalone paid calls, final subset protection; keyboard decisions, original-resolution inspect dialog, thumbnail sizing, mobile overflow and step headlines; quick review overlay geometry, keyboard advance, protection confirmation, undo, waterfall multi-selection, shared context menu across duplicate, waterfall and inspection views; enlarged duplicate click-to-close and synchronized checkbox, keyboard navigation and retention choice round trip.')
