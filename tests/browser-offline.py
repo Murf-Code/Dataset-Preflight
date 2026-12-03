@@ -220,11 +220,27 @@ with sync_playwright() as p:
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
     page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true'
     page.locator('[data-view="waterfall"]').click();assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
-    page.locator('.tile[data-id="3"] img').click();page.locator('.tile[data-id="4"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==2
+    page.locator('.tile[data-id="3"] img').click()
+    assert page.locator('#inspect-dialog.waterfall-inspect').is_visible()
+    assert page.locator('#inspect-image').get_attribute('alt')=='03-stripes.png'
+    page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480")
+    assert page.locator('#inspect-prev').is_hidden() and page.locator('#inspect-keep-label').is_hidden()
+    page.locator('#inspect-image').click();assert not page.locator('#inspect-dialog').is_visible()
+    page.locator('.tile[data-id="4"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==2
+    assert not page.locator('#inspect-dialog').is_visible()
+    page.keyboard.press('r');assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
+    page.keyboard.press('Control+z')
+    page.locator('.tile[data-id="3"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==1
+    page.locator('.tile[data-id="4"] img').click(modifiers=['Shift']);assert page.locator('.tile.picked').count()==2
+    assert not page.locator('#inspect-dialog').is_visible()
     page.locator('.tile[data-id="3"]').click(button='right');assert page.locator('#image-menu').is_visible()
     assert page.locator('.menu-title').text_content()=='2 images selected'
     page.locator('#image-menu').get_by_role('menuitem',name='Remove from dataset').click();assert page.locator('.tile[data-id="3"].poor').count()==1;assert page.locator('.tile[data-id="4"].poor').count()==1
     page.locator('#undo-review').click();assert page.locator('.tile[data-id="3"].poor').count()==0;assert page.locator('.tile[data-id="4"].poor').count()==0
+    page.locator('.tile[data-id="3"] img').click()
+    page.keyboard.press('k');assert not page.locator('#inspect-dialog').is_visible()
+    assert page.locator('.tile[data-id="3"].protected').count()==1
+    page.keyboard.press('Control+z');assert page.locator('.tile[data-id="3"].protected').count()==0
     page.screenshot(path=str(root/'dataset-preflight-waterfall-preview.png'),full_page=True)
     page.locator('[data-stage="1"]').click();assert page.locator('.dupe-item').count()==1
     page.locator('[data-stage="2"]').click();page.locator('[data-view="waterfall"]').click();page.locator('.tile[data-id="1"] .glass-inspect').click();assert page.locator('#inspect-dialog').is_visible();page.locator('#inspect-image').click(button='right');assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
