@@ -282,3 +282,7 @@ The Caption/Tag Handling selector uses the requested wording: Let Grok see capti
 ## v0.9.6 — Marketplace metadata
 
 Civitai category: Tools (`utility`). [Source repository](https://github.com/Murf-Code/Dataset-Preflight) and [issue tracker](https://github.com/Murf-Code/Dataset-Preflight/issues) declared in the manifest. No grading or selection logic changed. Known audit issues and live Civitai validation remain outstanding.
+
+### Diagnostic preparation and old reports
+
+Import a prior AI report or review JSON from the diagnostic panel to restore unresolved attempts independently of the current dataset. The import is conservative, is not a provider-authenticated settlement, and never grants a vision pass. Diagnostic requests declare a 30 Buzz minimum reservation rather than 5 because on the documented unquoted pass-through route the reservation also becomes the step timeout in seconds. A reservation is not a ceiling; explicit approval remains mandatory. Ordinary grading remains at the existing 5 Buzz reservation pending live verification. If a lost attempt has no workflow ID, reconcile it with Civitai support/history; the app does not generate another paid request or silently discard the record.
