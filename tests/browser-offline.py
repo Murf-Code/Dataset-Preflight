@@ -304,7 +304,10 @@ with sync_playwright() as p:
     page.locator('[data-stage="1"]').click();assert page.locator('.dupe-item').count()==1
     page.locator('[data-stage="2"]').click();page.locator('[data-view="waterfall"]').click();page.locator('.tile[data-id="1"] .glass-inspect').click();assert page.locator('#inspect-dialog').is_visible();page.locator('#inspect-image').click(button='right');assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('#review-confirm').check();page.locator('[data-stage="3"]').click();assert page.locator('#grade-prepare').is_disabled()
-    page.locator('[data-go="4"]').click();assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true';assert page.locator('#rows').is_visible();assert page.locator('#final-grid').evaluate("el=>Boolean(el.compareDocumentPosition(document.querySelector('.zip-panel')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+    page.locator('[data-go="4"]').click()
+    page.wait_for_function("Math.abs(document.querySelector('.app-header').getBoundingClientRect().top)<=32")
+    assert page.locator('#pipeline').is_visible()
+    assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true';assert page.locator('#rows').is_visible();assert page.locator('#final-grid').evaluate("el=>Boolean(el.compareDocumentPosition(document.querySelector('.zip-panel')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     page.locator('#mode').select_option('random');page.locator('#percent').fill('0');page.locator('#select').click();assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('.tile.selected').filter(has_text='01-bird.png').count()==1
     # Test review-mode overlays and download a real archive from the app.
     assert page.locator('#overlay-mode').count()==0;assert page.locator('[data-view=gallery]').count()==0;page.locator('[data-view="waterfall"]').click()
