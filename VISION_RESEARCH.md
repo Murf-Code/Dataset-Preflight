@@ -1,0 +1,29 @@
+# Vision investigation ledger — 2026-12-03
+
+## Release hold
+Baseline main: 383bd2879f0b0520824f6632e2b7c5638b80e3c8 (0.10.22). Sol independently reviewed the full synthetic sweep; user supplied the audit in chat. 26 submissions, zero verified passes; 22 released responses, none with correct code; 39 reported Buzz plus two unresolved charges. 114 estimates echoed 30 Buzz. Upload starts spaced >=10 s; upload completion to submit 46–102 ms. No captions. Same app-side hash, host converted source to JPEG. None proves provider-side pixels. Two model pricing rejections and two withheld outputs are separate categories, not vision incompatibility. Two Gemini outputs were incomplete before parsing.
+
+Host reference: https://github.com/civitai/civitai/blob/a3600d3659a59ba0efa8c8ed554e875689c1e4e1/src/server/routers/blocks.router.ts#L14169-L14198
+URL refresh: https://github.com/civitai/civitai/blob/6235a4a74e1e0709ec2e1e3f13f682ddc444df35/src/server/services/orchestrator/workflows.ts#L361-L430
+Documented contract: https://github.com/civitai/civitai-developer-docs/blob/main/orchestration/recipes/chat-completion.md
+
+## App-side first patch
+- Disable broad paid model sweeps in production setup; require a successful single-model diagnostic before grading, including handler guard.
+- Preserve recovery of unresolved payment evidence; no assumption that a missing workflow ID means zero cost.
+- Preserve nested rate-limit metadata from estimate snapshots; pause instead of skipping model.
+- Raise single challenge completion cap to 1024 as a testable mitigation, not established root cause.
+- Extend existing preview pixel statistics with local luminance, opaque contrast, clipping fractions and chroma. Very conservative inspect-only flags; no automatic exclusion. Preview statistics are not aesthetic scores or proof of blur.
+- No paid requests, no dataset uploads in this work.
+
+## Remote investigation gate
+Ask Civitai to trace one existing workflow privately: worker image part, URL fetch HTTP status/MIME/decoded dimensions, provider route/model, outgoing image part, finish reason/token usage. Do not disclose signed URLs, raw withheld output, or credentials. No new paid sweep. If developer requires reproduction, text-only control then one-word color probe with approved public synthetic image and identical freshly uploaded private pixels, same model. Obtain consent and quote for each. A public pass/private fail implicates private-media handling; two failures do not prove model incompatibility. Only after verifying pixels test caption presence, JSON schema, and full grading. Dedicated mediaCaptioning is a separate possible route only after the platform confirms supported moderation-approved caption release.
+
+## Local research milestones
+1. Extend pixel metrics (implemented first patch), inspect-only triage; OCR pilot on local images (pending). Keep source images on device. OCR finds text, not proof of watermark.
+2. Florence-2-base-ft ONNX captioning pilot; compare SmolVLM-256M instruction-following. Source: https://huggingface.co/onnx-community/Florence-2-base-ft/tree/main/onnx . Sol estimated selected graphs at ~275 MB and ~179–264 MB respectively; verify exact revisions, licenses, graph variants, actual total transfer, runtime files and compatibility before download. No external runtime or weights added yet.
+3. In actual Civitai iframe, probe WebGPU and WASM, network policy, cache persistence across versions, origin/storage availability, quota/eviction and cold/warm latency. Use explicit opt-in for downloads; pin code and weights; no CDN script injection, no fallback upload, no model output automatically accepted. Avoid claiming persistent storage before measurement.
+4. Benchmark on synthetic challenges and a small reviewed diverse holdout: decode success, caption factuality, hallucination, OCR, peak memory, throughput, cache hits. Compare existing captions and preserve user review/Keep protections. Do not assign technical quality or suitability from captioning alone.
+5. Integrate optional local caption proposals only after live pilot. Remote remains gated until verified. No broad inference rerun until root cause/trace reviewed.
+
+## Pending
+Civitai developer trace; OCR implementation; pinned ONNX runtime/model integration; iframe cold/warm benchmark; independent review of branch. Source-side pixel metrics do not resolve remote delivery. Keep main unchanged until review of research changes.
