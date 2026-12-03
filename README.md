@@ -1,3 +1,7 @@
+## Caption health and AI suggestions
+
+Normal caption access now requests a grounded suggested caption for eligible images flagged missing or short by the configured minimum caption length (including trigger-only captions). Sufficient captions remain read-only unless full caption editing is chosen. Suggestions share the existing paid grading request, are optional if the model cannot safely produce one, and are never applied automatically. Image-only mode never sends or requests captions. Changing the caption minimum invalidates the current quote and assessment context.
+
 ## 0.10.14 — sandbox-compatible AI review
 
 The synthetic vision diagnostic is optional and collapsed by default. Normal SFW grading can request a quote without running it. Explicit per-request approval, no automatic retry, pending transaction protection, host moderation, and mature-mode restrictions remain in place. The transaction journal uses persistent browser storage and Web Locks when available; an opaque iframe with unavailable storage uses a same-tab memory journal, and unavailable Web Locks use a same-tab lock. In this mode reloads or other tabs cannot be protected by the app; export reports, use one tab, and reconcile uncertain charges in Civitai history. Accessible but corrupt storage is still blocked rather than discarded. Live vision delivery remains unverified; begin with one ordinary SFW request or the optional diagnostic.
