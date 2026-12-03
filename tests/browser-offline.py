@@ -135,6 +135,7 @@ with sync_playwright() as p:
     # A stale explicit removal filter must not leak into normal review after duplicate cleanup.
     page.evaluate("()=>document.querySelector('#filter').value='poor'")
     top_continue.click();assert page.locator('[data-panel="2"]').is_visible();assert page.locator('.tile.poor').count()==0
+    page.wait_for_function("window.scrollY===0 && document.documentElement.scrollTop===0")
     assert page.locator('#filter').input_value()=='all'
     # Resolved duplicates clear the badge and duplicate filter; unrelated caption issues survive.
     page.locator('[data-filter="all"]').click()
@@ -364,7 +365,7 @@ with sync_playwright() as p:
     page.locator('[data-stage="2"]').click();page.locator('.tile[data-id="1"] .glass-inspect').click();assert page.locator('#inspect-dialog').is_visible();page.locator('#quick-image').click(button='right');assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('#review-confirm').check();page.locator('[data-stage="3"]').click();assert page.locator('#grade-prepare').is_disabled()
     page.locator('[data-go="4"]').click()
-    page.wait_for_function("Math.abs(document.querySelector('.app-header').getBoundingClientRect().top)<=32")
+    page.wait_for_function("window.scrollY===0 && document.documentElement.scrollTop===0")
     assert page.locator('#pipeline').is_visible()
     assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('#rows').is_visible();assert page.locator('#rows').is_visible();assert page.locator('#final-grid').evaluate("el=>Boolean(el.compareDocumentPosition(document.querySelector('.zip-panel')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     page.locator('#mode').select_option('random');page.locator('#percent').fill('0');page.locator('#select').click();assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('.tile.selected').filter(has_text='01-bird.png').count()==1
