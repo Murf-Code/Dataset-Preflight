@@ -1,3 +1,7 @@
+## 0.10.15 — unknown submission acknowledgement
+
+When a paid request returns no confirmed workflow ID, the app retains the unknown-cost record and offers an explicit acknowledgement after checking Civitai history. This re-enables new quotes in the current tab without sending a request or claiming the old charge was zero. Known workflows still require read-only recovery. Acknowledgements are session-scoped; reloading a persistent journal requires checking again. The original job is not automatically retried. Host error codes and bounded redacted error details are displayed when provided. No live model availability or image delivery is implied.
+
 ## Caption health and AI suggestions
 
 Normal caption access now requests a grounded suggested caption for eligible images flagged missing or short by the configured minimum caption length (including trigger-only captions). Sufficient captions remain read-only unless full caption editing is chosen. Suggestions share the existing paid grading request, are optional if the model cannot safely produce one, and are never applied automatically. Image-only mode never sends or requests captions. Changing the caption minimum invalidates the current quote and assessment context.
