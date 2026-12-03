@@ -140,12 +140,12 @@ with sync_playwright() as p:
     page.locator('#undo-review').click();page.locator('#filter').select_option('duplicates');assert page.locator('.tile').count()==2
     assert page.locator('.tile .duplicate-label').all_text_contents()==['Duplicate','Duplicate']
     assert page.locator('.tile .duplicate-label').first.evaluate('e=>getComputedStyle(e).color')==page.locator('.stat b').first.evaluate('e=>getComputedStyle(e).color')
-    page.locator('[data-view="waterfall"]').click();assert page.locator('.tile .duplicate-label').first.is_visible()
+    assert page.locator('.tile .duplicate-label').first.is_visible()
     page.locator('[data-view="quick"]').click();assert page.locator('#quick-info .duplicate-label').inner_text()=='Duplicate'
     # A decision in duplicate-filtered Quick Review resolves the pair and clears the queue.
     page.locator('#quick-frame [data-quick="poor"]').click(force=True);assert page.locator('#quick-empty').is_visible()
-    page.locator('#undo-review').click();assert page.locator('#quick-info .duplicate-label').is_visible()
-    page.locator('[data-view="waterfall"]').click();page.locator('[data-stage="1"]').click()
+    page.locator('#viewer-undo').click();assert page.locator('#quick-info .duplicate-label').is_visible()
+    page.locator('#inspect-close').click();page.locator('[data-stage="1"]').click()
     page.locator('[data-dupe-bulk]').first.click();page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
     assert page.locator('.tile .duplicate-label').count()==0
     tile=page.locator('.tile').filter(has_text='01-bird.png');tile.locator('.glass-keep').click();assert tile.locator('.glass-keep').get_attribute('aria-pressed')=='true'
@@ -209,25 +209,24 @@ with sync_playwright() as p:
     page.keyboard.press('Backspace');assert third.locator('.decision-status').count()==0
     page.keyboard.press('Delete');assert third.locator('.decision-status').inner_text()=='REMOVED'
     page.keyboard.press('Backspace');assert third.locator('.decision-status').count()==0
-    page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
+    page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('e');assert page.locator('.tile').filter(has_text='03-stripes.png').evaluate('(n)=>n===document.activeElement')
     page.screenshot(path=str(root/'dataset-preflight-review-preview.png'),full_page=True)
     page.set_viewport_size({'width':390,'height':844});assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.screenshot(path=str(root/'dataset-preflight-mobile-preview.png'),full_page=True);page.set_viewport_size({'width':1360,'height':1080})
     # Shared review state, quick overlays, waterfall selection and menu.
-    page.locator('[data-view="quick"]').click();assert page.locator('#quick-frame').is_visible()
+    page.locator('[data-view="quick"]').click();assert page.locator('#inspect-dialog.review-viewer').is_visible();assert page.locator('#quick-frame').is_visible()
     assert 'S / Backspace / ↓ Skip' in page.locator('#view-hint').inner_text()
     assert 'Inspect' not in page.locator('#view-hint').inner_text()
-    assert page.locator('#quick-inspect,[data-quick-inspect]').count()==0
+    assert page.locator('#quick-inspect,[data-quick-inspect],#quick-restart,[data-view="waterfall"]').count()==0
     centered="()=>{const r=document.querySelector('#quick-frame').getBoundingClientRect();return Math.abs(r.top+r.height/2-innerHeight/2)<3}"
-    page.wait_for_function(centered)
+    assert page.locator('#inspect-dialog.review-viewer').is_visible()
     page.evaluate("window.scrollTo(0,0)")
-    page.locator('[data-view="quick"]').click()
-    page.wait_for_function(centered)
+    assert page.locator('#inspect-dialog.review-viewer').is_visible()
     page.locator('.rail-image[data-image-id="3"]').click()
-    page.wait_for_function(centered)
+    assert page.locator('#inspect-dialog.review-viewer').is_visible()
     assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.locator('.rail-image[data-image-id="1"]').click()
-    page.wait_for_function(centered)
+    assert page.locator('#inspect-dialog.review-viewer').is_visible()
     page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     assert page.locator('.rail-image[data-image-id="2"]').count()==0
@@ -238,13 +237,13 @@ with sync_playwright() as p:
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
     assert page.locator('.rail-image[data-image-id="3"]').get_attribute('data-review-state')=='untouched'
     page.keyboard.press('Control+z')
-    page.keyboard.press('w');assert not page.locator('#inspect-dialog').is_visible()
+    page.keyboard.press('w');assert page.locator('#inspect-dialog.review-viewer').is_visible()
     assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
-    page.locator('[data-view="waterfall"]').click()
+    page.locator('#inspect-close').click() if page.locator('#inspect-dialog.review-viewer').is_visible() else None
     assert page.locator('.tile[data-id="1"] .decision-status').inner_text()=='KEEP'
     if page.locator('#selection-clear').is_visible(): page.locator('#selection-clear').click()
     before=page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")
-    page.locator('[data-view="waterfall"]').focus()
+    page.locator('[data-view="quick"]').focus()
     page.keyboard.press('Delete')
     assert page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")==before
     page.locator('[data-view="quick"]').click()
@@ -269,17 +268,17 @@ with sync_playwright() as p:
     page.keyboard.press('Backspace');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
-    page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true'
-    page.locator('[data-view="waterfall"]').click();assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
+    page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('#rows').is_visible()
+    assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
     page.locator('#selection-clear').click() if page.locator('#selection-clear').is_visible() else None
     assert page.locator('#selected-actions').is_hidden()
     assert 'D Keep' in page.locator('#view-hint').inner_text() and 'Backspace / S Clear mark' in page.locator('#view-hint').inner_text()
     page.locator('.tile[data-id="3"] img').click()
-    assert page.locator('#inspect-dialog.waterfall-inspect').is_visible()
-    assert page.locator('#inspect-image').get_attribute('alt')=='03-stripes.png'
-    page.wait_for_function("document.querySelector('#inspect-image').naturalWidth===480")
-    assert page.locator('#inspect-prev').is_hidden() and page.locator('#inspect-keep-label').is_hidden()
-    page.locator('#inspect-image').click();assert not page.locator('#inspect-dialog').is_visible()
+    assert page.locator('#inspect-dialog.review-viewer').is_visible()
+    assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480")
+    assert page.locator('#duplicate-view').is_hidden()
+    page.locator('#inspect-close').click();assert not page.locator('#inspect-dialog').is_visible()
     assert page.locator('#selected-actions').is_hidden()
     page.locator('.tile[data-id="3"] img').click(modifiers=['Control'])
     page.locator('.tile[data-id="4"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==2
@@ -310,15 +309,15 @@ with sync_playwright() as p:
     page.keyboard.press('Control+z');assert page.locator('.tile[data-id="3"].protected').count()==0
     page.screenshot(path=str(root/'dataset-preflight-waterfall-preview.png'),full_page=True)
     page.locator('[data-stage="1"]').click();assert page.locator('.dupe-item').count()==1
-    page.locator('[data-stage="2"]').click();page.locator('[data-view="waterfall"]').click();page.locator('.tile[data-id="1"] .glass-inspect').click();assert page.locator('#inspect-dialog').is_visible();page.locator('#inspect-image').click(button='right');assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
+    page.locator('[data-stage="2"]').click();page.locator('.tile[data-id="1"] .glass-inspect').click();assert page.locator('#inspect-dialog').is_visible();page.locator('#quick-image').click(button='right');assert page.locator('#image-menu').is_visible();page.keyboard.press('Escape');assert page.locator('#inspect-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('#review-confirm').check();page.locator('[data-stage="3"]').click();assert page.locator('#grade-prepare').is_disabled()
     page.locator('[data-go="4"]').click()
     page.wait_for_function("Math.abs(document.querySelector('.app-header').getBoundingClientRect().top)<=32")
     assert page.locator('#pipeline').is_visible()
-    assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('[data-view="waterfall"]').get_attribute('aria-pressed')=='true';assert page.locator('#rows').is_visible();assert page.locator('#final-grid').evaluate("el=>Boolean(el.compareDocumentPosition(document.querySelector('.zip-panel')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+    assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('#rows').is_visible();assert page.locator('#rows').is_visible();assert page.locator('#final-grid').evaluate("el=>Boolean(el.compareDocumentPosition(document.querySelector('.zip-panel')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     page.locator('#mode').select_option('random');page.locator('#percent').fill('0');page.locator('#select').click();assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('.tile.selected').filter(has_text='01-bird.png').count()==1
     # Test review-mode overlays and download a real archive from the app.
-    assert page.locator('#overlay-mode').count()==0;assert page.locator('[data-view=gallery]').count()==0;page.locator('[data-view="waterfall"]').click()
+    assert page.locator('#overlay-mode').count()==0;assert page.locator('[data-view=gallery]').count()==0;page.locator('#inspect-close').click() if page.locator('#inspect-dialog.review-viewer').is_visible() else None
     assert page.locator('.tile[data-id="3"] .glass-keep').count()==1
     page.locator('.tile[data-id="3"] .glass-keep').click(force=True)
     assert page.locator('.tile[data-id="3"].protected').count()==1
@@ -356,7 +355,7 @@ with sync_playwright() as p:
         assert page.locator('.dupe-item').count()==4
         assert page.locator('.stat').filter(has_text='Removed').locator('b').inner_text()=='0'
     # Bulk actions respect the current filter and preserve protected/removed images.
-    page.locator('[data-stage="2"]').click();page.locator('[data-view="waterfall"]').click();page.locator('[data-filter="all"]').click()
+    page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
     assert page.locator('.tile .glass-inspect').count()==4
     tile=page.locator('.tile[data-id="1"]');frame=tile.locator('.tile-glass-frame').bounding_box();top=tile.locator('.glass-inspect').bounding_box()
     assert abs(top['height']/frame['height']-.25)<.015
@@ -390,7 +389,7 @@ with sync_playwright() as p:
     page.locator('#files').set_input_files(extreme)
     page.wait_for_function("document.querySelector('#status').textContent.includes('Loaded 5 images')")
     page.locator('[data-stage="2"]').click()
-    page.locator('[data-view="waterfall"]').click()
+    page.locator('#inspect-close').click() if page.locator('#inspect-dialog.review-viewer').is_visible() else None
     assert page.locator('.tile').count()==5
     geometry="""els=>els.flatMap(b=>{const r=b.getBoundingClientRect();return [...b.children].flatMap(c=>{const q=c.getBoundingClientRect();return q.left<r.left-1||q.right>r.right+1||q.top<r.top-1||q.bottom>r.bottom+1?[b.className+': '+c.textContent]:[]})})"""
     for width,height in [(1360,1080),(390,844),(320,640)]:
@@ -410,7 +409,7 @@ with sync_playwright() as p:
             actions=page.locator('#quick-frame .glass-action')
             assert actions.count()==3
             assert not actions.evaluate_all(geometry),(width,height,i,actions.evaluate_all(geometry))
-        page.locator('[data-view="waterfall"]').click()
+        page.locator('#inspect-close').click() if page.locator('#inspect-dialog.review-viewer').is_visible() else None
     assert not errors,errors
     browser.close()
 print('PASS: offline Chromium actual UI; import, auto duplicate scan, manual Poor, protected Keep, missing/short captions, review gate, no standalone paid calls, final subset protection; keyboard decisions, original-resolution inspect dialog, thumbnail sizing, mobile overflow and step headlines; quick review overlay geometry, keyboard advance, protection confirmation, undo, waterfall multi-selection, shared context menu across duplicate, waterfall and inspection views; enlarged duplicate click-to-close and synchronized checkbox, keyboard navigation and retention choice round trip.')

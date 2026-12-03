@@ -168,4 +168,10 @@ main:has(>section[data-panel="0"]:not([hidden])) .stat b{font-size:19px}
 
 /* Give the active review image enough trailing scroll range to reach viewport center,
    even with a short caption or the final image. Never add space to Waterfall. */
-main:has(#quick-review:not([hidden]) #quick-frame:not([hidden])){padding-bottom:calc(44px + 50vh)}
+
+
+/* Unified dark image review viewer. Waterfall is the only inline workspace. */
+.view-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.view-heading [data-view=quick]{margin-left:auto}
+#inspect-dialog.review-viewer{position:fixed;inset:0;box-sizing:border-box;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:14px;border:0;border-radius:0;background:#101010;color:var(--ink);overflow:hidden}
+#inspect-dialog.review-viewer[open]{display:flex;flex-direction:column;gap:10px}#inspect-dialog.review-viewer #quick-review{flex:1;min-height:0;overflow:hidden}#inspect-dialog.review-viewer .quick-layout{height:100%;min-height:0;grid-template-columns:minmax(90px,150px) minmax(0,1fr);gap:16px}#inspect-dialog.review-viewer .quick-rail{max-height:none;min-height:0;background:#151515;border-radius:8px;overflow:auto}#inspect-dialog.review-viewer .quick-main{height:100%;min-height:0;overflow:auto;display:flex;flex-direction:column}#inspect-dialog.review-viewer .viewer-stage{display:grid;place-items:center;min-height:0;flex:1 0 auto;padding:4px 0}#inspect-dialog.review-viewer .viewer-stage:has(#quick-frame[hidden]){display:none}#inspect-dialog.review-viewer #quick-frame{flex:none;max-height:min(60vh,680px)}#inspect-dialog.review-viewer #quick-info{flex:0 0 auto;margin:8px 0 0}#inspect-dialog.review-viewer .viewer-hint{font-size:12px;color:var(--muted);margin:6px 0}#inspect-dialog.review-viewer #inspect-actions{flex:none;margin:8px 0 0;justify-content:center}#duplicate-view{display:flex;flex:1;min-height:0;flex-direction:column}#inspect-dialog.duplicate-inspect #duplicate-view .inspect-comparison{min-height:0}
+@media(max-width:600px){#inspect-dialog.review-viewer .quick-layout{display:flex;flex-direction:column;gap:6px}#inspect-dialog.review-viewer .quick-rail{order:0;flex:0 0 82px;max-height:82px}#inspect-dialog.review-viewer .quick-main{flex:1;min-height:0}#inspect-dialog.review-viewer #quick-frame{max-height:45vh}}

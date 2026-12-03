@@ -11,15 +11,15 @@ assert.ok(handler&&inspectDecision);
 const run=new Function('fixture',`
  let calls=[],view=fixture.view??'waterfall',stage=fixture.stage??2,busy=!!fixture.busy;
  const rows=['1','2','3'].map(id=>({id})),picked=new Set(fixture.picked??[]),inspectGroup=[];
- let inspectId=fixture.inspectId??'2',fn;
+ let inspectId=fixture.inspectId??'2',fn,reviewEntry=fixture.entry??'queue',reviewReturnId=null;
  const document={addEventListener:(name,cb)=>fn=cb};
- const dialog={open:!!fixture.inspect,close(){this.open=false;calls.push(['close'])}};
+ const dialog={open:!!fixture.inspect||fixture.view==='quick'&&fixture.stage!==1,close(){this.open=false;calls.push(['close'])}};
  const $=id=>id==='inspect-dialog'?dialog:{hidden:true};
  const quickCurrent=()=>rows.find(r=>r.id===fixture.quick);
  const scopeIds=()=>fixture.scope??['1','2','3'];
- const applyDecision=(ids,value)=>calls.push(['apply',ids,value]);
+ const applyDecision=(ids,value)=>{calls.push(['apply',ids,value]);return true};
  const quickDecide=value=>calls.push(['advance',fixture.quick,value]);
- const inspect=r=>calls.push(['inspect',r.id]);
+ const inspect=r=>calls.push(['inspect',r.id]);const moveReview=d=>calls.push(['move',d]);const undoDecision=()=>calls.push(['undo']);
  ${inspectDecision}
  ${handler}
  fn({key:fixture.key??'Delete',ctrlKey:!!fixture.ctrl,metaKey:false,altKey:false,shiftKey:false,repeat:!!fixture.repeat,isComposing:!!fixture.composing,target:{matches:()=>!!fixture.editing,isContentEditable:false,closest:()=>fixture.focus?{dataset:{id:fixture.focus}}:null},preventDefault(){}});
@@ -39,13 +39,7 @@ test('Quick Review Delete and Ctrl+Delete act on the active image and advance',(
  for(const ctrl of [false,true])assert.deepEqual(run({view:'quick',picked:['1'],quick:'2',ctrl}),[['advance','2','poor']]);
  assert.deepEqual(run({view:'quick',picked:['1'],ctrl:true}),[]);
 });
-test('Inspect decisions update only the inspected image without advancing Quick Review',()=>{
- for(const [key,value] of [['d','keep'],['Delete','poor'],['Backspace','auto'],['s','auto']]){
-  assert.deepEqual(run({view:'quick',quick:'2',inspect:true,key}),[['close'],['apply',['2'],value]]);
-  assert.deepEqual(run({view:'waterfall',quick:'2',inspect:true,key}),[['close'],['apply',['2'],value]]);
- }
- assert.deepEqual(run({view:'quick',quick:'1',inspect:true,key:'d'}),[['close'],['apply',['2'],'keep']]);
-});
+test('Shared viewer advances queue entry but closes inspect entry after decision',()=>{for(const [key,value] of [['d','keep'],['Delete','poor'],['Backspace','auto'],['s','auto']]){assert.deepEqual(run({view:'quick',quick:'2',key}),[['advance','2',value]]);assert.deepEqual(run({view:'quick',quick:'2',entry:'inspect',key}),[['apply',['2'],value],['close']])}assert.deepEqual(run({view:'quick',quick:'2',key:'q'}),[['move',-1]]);assert.deepEqual(run({view:'quick',quick:'2',key:'z',ctrl:true}),[['undo']])});
 test('Repeated removal, editing, composition and busy operations cannot change decisions',()=>{
  for(const view of ['quick','waterfall'])for(const ctrl of [false,true])for(const option of ['repeat','editing','composing','busy'])assert.deepEqual(run({view,ctrl,picked:['1'],quick:'2',[option]:true}),[]);
 });
