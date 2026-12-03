@@ -10,8 +10,12 @@ export function moveTo(q,id){const index=q.ids.indexOf(id);return index<0?q:{...
 export function decisionChanges(rows,ids,value){if(!['keep','poor','auto'].includes(value))throw Error('Unknown decision');const keys=new Set(ids);return rows.filter(r=>keys.has(r.id)&&r.decision!==value&&!(value==='keep'&&r.error)).map(r=>({id:r.id,before:r.decision,after:value}))}
 
 // Duplicate cleanup exclusions stay out of ordinary review, but remain recoverable in explicit audit filters.
-export function visibleInReview(row,filter){return !(row.duplicateRemoved===true&&['poor','exclude'].includes(row.decision))||['poor','duplicate-images'].includes(filter)}
+export function visibleInReview(row,filter){return !['poor','exclude'].includes(row.decision)||filter==='poor'||filter==='duplicate-images'&&row.duplicateRemoved===true}
 
 // Single-image review controls toggle an already active mark; bulk actions stay explicit.
-export function toggledDecision(row,value){return (value==='keep'&&row?.decision==='keep'||value==='poor'&&['poor','exclude'].includes(row?.decision))?'auto':value}
-export function clearReviewTargets(rows){return rows.filter(r=>!r.duplicateRemoved&&['keep','poor','exclude'].includes(r.decision)).map(r=>r.id)}
+export function toggledDecision(row,value){return value==='keep'&&row?.decision==='keep'?'auto':value}
+export function clearReviewTargets(rows){return rows.filter(r=>r.decision==='keep').map(r=>r.id)}
+
+// Confirmation is tied to exact targets and context, never to a global armed flag.
+export function removalKey(ids,stage,view){return JSON.stringify([stage,view,[...new Set(ids)].sort()])}
+export function removalTargets(rows,ids){const set=new Set(ids);return rows.filter(r=>set.has(r.id)&&!['poor','exclude'].includes(r.decision)).map(r=>r.id)}

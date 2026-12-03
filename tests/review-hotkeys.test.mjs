@@ -11,7 +11,7 @@ assert.ok(handler&&inspectDecision);
 const run=new Function('fixture',`
  let calls=[],view=fixture.view??'waterfall',stage=fixture.stage??2,busy=!!fixture.busy;
  const rows=['1','2','3'].map(id=>({id})),picked=new Set(fixture.picked??[]),inspectGroup=[];
- let inspectId=fixture.inspectId??'2',fn,reviewEntry=fixture.entry??'queue',reviewReturnId=null;
+ let inspectId=fixture.inspectId??'2',fn,reviewEntry=fixture.entry??'queue',reviewReturnId=null,pendingRemoval=null;const cancelRemoval=()=>{pendingRemoval=null};
  const document={addEventListener:(name,cb)=>fn=cb};
  const dialog={open:!!fixture.inspect||fixture.view==='quick'&&fixture.stage!==1,close(){this.open=false;calls.push(['close'])}};
  const $=id=>id==='inspect-dialog'?dialog:{hidden:true};
