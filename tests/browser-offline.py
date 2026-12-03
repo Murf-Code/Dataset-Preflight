@@ -340,6 +340,11 @@ with sync_playwright() as p:
     assert page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")==before
     page.locator('#remove-selected').click()
     assert page.locator('#remove-selected').inner_text()=='CONFIRM (2)'
+    page.wait_for_function("!document.querySelector('#remove-selected').classList.contains('remove-confirm')", timeout=4500)
+    assert page.locator('#remove-selected').inner_text()!='CONFIRM (2)'
+    assert page.locator('.tile[data-id="3"],.tile[data-id="4"]').count()==2
+    page.locator('#remove-selected').click()
+    assert page.locator('#remove-selected').inner_text()=='CONFIRM (2)'
     page.locator('#remove-selected').click()
     assert page.locator('.tile[data-id="3"],.tile[data-id="4"]').count()==0
     assert page.locator('#selected-actions').is_hidden()
