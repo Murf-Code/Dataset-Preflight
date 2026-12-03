@@ -143,7 +143,7 @@ with sync_playwright() as p:
     assert page.locator('.tile .duplicate-label').first.is_visible()
     page.locator('[data-view="quick"]').click();assert page.locator('#quick-info .duplicate-label').inner_text()=='Duplicate'
     # A decision in duplicate-filtered Quick Review resolves the pair and clears the queue.
-    page.locator('#quick-frame [data-quick="poor"]').click(force=True);assert page.locator('#quick-empty').is_visible()
+    page.locator('#quick-frame [data-quick="poor"]').click(force=True);assert page.locator('#quick-frame [data-quick="poor"] strong').inner_text()=='CONFIRM';page.locator('#quick-frame [data-quick="poor"]').click(force=True);assert page.locator('#quick-empty').is_visible()
     page.locator('#viewer-undo').click();assert page.locator('#quick-info .duplicate-label').is_visible()
     page.locator('#inspect-close').click();page.locator('[data-stage="1"]').click()
     page.locator('[data-dupe-bulk]').first.click();page.locator('[data-stage="2"]').click();page.locator('[data-filter="all"]').click()
@@ -226,11 +226,16 @@ with sync_playwright() as p:
     assert page.locator('.pipeline .complete').count()<4 # visiting a stage is not completing it
     page.locator('#thumb-size').select_option('large');assert page.locator('#rows').get_attribute('data-size')=='large'
     page.locator('#thumb-size').select_option('standard')
-    third=page.locator('.tile').filter(has_text='03-stripes.png');third.focus();page.keyboard.press('p');assert third.locator('.glass-poor').get_attribute('aria-pressed')=='true'
+    third=page.locator('.tile').filter(has_text='03-stripes.png');third.focus();page.keyboard.press('p');assert third.locator('.glass-poor strong').inner_text()=='CONFIRM'
     assert third.evaluate('(n)=>n===document.activeElement')
-    page.keyboard.press('Backspace');assert third.locator('.decision-status').count()==0
-    page.keyboard.press('Delete');assert third.locator('.decision-status').inner_text()=='REMOVED'
-    page.keyboard.press('Backspace');assert third.locator('.decision-status').count()==0
+    page.keyboard.press('Escape');assert third.locator('.glass-poor strong').inner_text()=='REMOVE'
+    page.keyboard.press('Delete');assert third.count()==1
+    page.keyboard.press('Delete');assert third.count()==0
+    page.locator('[data-stat="poor"]').click()
+    assert third.locator('.decision-status').inner_text()=='REMOVED'
+    third.get_by_role('button',name='Restore image').click()
+    page.locator('[data-stat="all"]').click();third.focus()
+    assert third.locator('.decision-status').count()==0
     page.keyboard.press('Enter');assert page.locator('#inspect-dialog').is_visible();page.wait_for_function("document.querySelector('#quick-image').naturalWidth===480");page.keyboard.press('Escape');assert not page.locator('#inspect-dialog').is_visible()
     page.locator('.tile').filter(has_text='01-bird.png').focus();page.keyboard.press('e');assert page.locator('.tile').filter(has_text='03-stripes.png').evaluate('(n)=>n===document.activeElement')
     page.screenshot(path=str(root/'dataset-preflight-review-preview.png'),full_page=True)
@@ -255,8 +260,11 @@ with sync_playwright() as p:
     # Stale rail selection must not override the active image.
     page.locator('.rail-image[data-image-id="3"]').click(modifiers=['Control'])
     page.keyboard.press('Control+Delete')
+    assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
+    assert page.locator('#inspect-remove [data-remove-text]').inner_text()=='CONFIRM'
+    page.keyboard.press('Control+Delete')
     assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
-    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
+    assert page.locator('.rail-image[data-image-id="1"]').count()==0
     assert page.locator('.rail-image[data-image-id="3"]').get_attribute('data-review-state')=='untouched'
     page.keyboard.press('Control+z')
     page.keyboard.press('w');assert page.locator('#inspect-dialog.review-viewer').is_visible()
@@ -281,12 +289,16 @@ with sync_playwright() as p:
     assert right.evaluate("el=>Number(getComputedStyle(el).opacity)>.95")
     page.screenshot(path=str(root/'dataset-preflight-quick-preview.png'),full_page=True)
     # Explicit single-image changes work even when browser confirmation is unavailable.
-    page.evaluate('()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}');page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
-    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='poor'
+    page.evaluate('()=>{window.savedConfirm=window.confirm;window.confirm=()=>false}');page.keyboard.press('ArrowLeft');page.keyboard.press('ArrowLeft');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    assert page.locator('.rail-image[data-image-id="1"]').count()==0
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='01-bird.png'
     assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='keep'
     page.evaluate('()=>{window.confirm=window.savedConfirm}')
     page.keyboard.press('d');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
+    assert page.locator('.rail-image[data-image-id="1"]').get_attribute('data-review-state')=='untouched'
+    page.keyboard.press('Control+z')
+    page.keyboard.press('s');page.keyboard.press('Control+z')
+    page.keyboard.press('e');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('Backspace');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
@@ -317,19 +329,22 @@ with sync_playwright() as p:
     page.evaluate("()=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',ctrlKey:true,repeat:true,bubbles:true,cancelable:true}))")
     assert page.locator('.tile').evaluate_all("els=>els.map(el=>el.dataset.reviewState)")==before
     page.locator('#remove-selected').click()
-    assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
+    assert page.locator('#remove-selected').inner_text()=='CONFIRM (2)'
+    page.locator('#remove-selected').click()
+    assert page.locator('.tile[data-id="3"],.tile[data-id="4"]').count()==0
     assert page.locator('#selected-actions').is_hidden()
     page.keyboard.press('Control+z')
     page.locator('.tile[data-id="3"] img').click(modifiers=['Control'])
     page.locator('.tile[data-id="4"] img').click(modifiers=['Control'])
-    page.keyboard.press('Delete');assert page.locator('.tile[data-id="3"].poor').count()==1 and page.locator('.tile[data-id="4"].poor').count()==1
+    page.keyboard.press('Delete');page.keyboard.press('Delete');assert page.locator('.tile[data-id="3"],.tile[data-id="4"]').count()==0
     page.keyboard.press('Control+z')
+    if page.locator('#selection-clear').is_visible(): page.locator('#selection-clear').click()
     page.locator('.tile[data-id="3"] img').click(modifiers=['Control']);assert page.locator('.tile.picked').count()==1
     page.locator('.tile[data-id="4"] img').click(modifiers=['Shift']);assert page.locator('.tile.picked').count()==2
     assert not page.locator('#inspect-dialog').is_visible()
     page.locator('.tile[data-id="3"]').click(button='right');assert page.locator('#image-menu').is_visible()
     assert page.locator('.menu-title').text_content()=='2 images selected'
-    page.locator('#image-menu').get_by_role('menuitem',name='Remove from dataset').click();assert page.locator('.tile[data-id="3"].poor').count()==1;assert page.locator('.tile[data-id="4"].poor').count()==1
+    page.locator('#image-menu').get_by_role('menuitem',name='Remove from dataset').click();assert page.locator('#remove-selected').inner_text()=='CONFIRM (2)';page.locator('#remove-selected').click();assert page.locator('.tile[data-id="3"],.tile[data-id="4"]').count()==0
     page.locator('#undo-review').click();assert page.locator('.tile[data-id="3"].poor').count()==0;assert page.locator('.tile[data-id="4"].poor').count()==0
     page.locator('.tile[data-id="3"] img').click()
     page.keyboard.press('d');assert not page.locator('#inspect-dialog').is_visible()
@@ -394,30 +409,24 @@ with sync_playwright() as p:
     assert tile.locator('.glass-action').count()==3
     tile.locator('.glass-keep').click();assert tile.evaluate("e=>e.classList.contains('protected')")
     tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='untouched'
-    tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='poor'
-    tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='untouched'
+    tile.locator('.glass-poor').click();assert tile.locator('.glass-poor strong').inner_text()=='CONFIRM'
+    tile.locator('.glass-poor').click();assert tile.count()==0
+    page.locator('[data-stat="poor"]').click()
+    assert tile.locator('.decision-status').inner_text()=='REMOVED'
+    tile.get_by_role('button',name='Restore image').click()
+    page.locator('[data-stat="all"]').click()
     tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='keep'
-    assert tile.locator('.decision-status').inner_text()=='KEEP'
-    tile.locator('.glass-poor').click();assert tile.get_attribute('data-review-state')=='poor';assert tile.locator('.decision-status').inner_text()=='REMOVED'
-    tile.locator('.glass-keep').click();assert tile.get_attribute('data-review-state')=='keep'
-    tile.locator('.glass-inspect').click();page.locator('#inspect-skip').click();assert tile.get_attribute('data-review-state')=='untouched';assert tile.locator('.decision-status').count()==0
-    page.locator('#undo-review').click();assert tile.get_attribute('data-review-state')=='keep'
-    page.locator('.tile[data-id="2"] .glass-poor').click()
-    page.locator('#filter').select_option('keep');assert page.locator('#remove-all').is_disabled()
-    page.locator('#filter').select_option('all');assert page.locator('#keep-all').inner_text()=='Keep all (2)'
-    page.locator('#keep-all').click();assert page.locator('.tile.protected').count()==3;assert page.locator('.tile.poor').count()==1
-    page.locator('#undo-review').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==1
-    assert page.locator('#remove-all').inner_text()=='Remove all (2)'
-    page.locator('#remove-all').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==3
-    page.locator('#undo-review').click();assert page.locator('.tile.protected').count()==1;assert page.locator('.tile.poor').count()==1
-    page.locator('#filter').select_option('keep')
-    assert page.locator('#clear-all-marks').inner_text()=='Clear all marks (2)'
-    page.locator('#clear-all-marks').click()
-    assert page.locator('#clear-all-marks').is_disabled()
-    page.locator('#filter').select_option('all')
-    assert page.locator('.tile.protected,.tile.poor').count()==0
+    second=page.locator('.tile[data-id="2"]')
+    second.locator('.glass-poor').click()
+    second.locator('.glass-poor').click();assert second.count()==0
+    assert page.locator('#keep-all,#remove-all,#clear-all-marks').count()==0
+    tile.click(button='right')
+    page.locator('#image-menu').get_by_role('menuitem',name='Clear all marks').click()
+    assert tile.get_attribute('data-review-state')=='untouched'
+    assert second.count()==0
     page.locator('#undo-review').click()
-    assert page.locator('.tile.protected').count()==1 and page.locator('.tile.poor').count()==1
+    assert tile.get_attribute('data-review-state')=='keep'
+    assert second.count()==0
     # Extreme aspect ratios must never clip an action label or its arrow.
     page.locator('[data-stage="0"]').click()
     page.evaluate("()=>{window.confirm=()=>true}")

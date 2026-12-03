@@ -11,7 +11,7 @@ const run=new Function('planDuplicateRemovals','activeDuplicateIds','eligible','
  const rows=Array.from({length:216},(_,i)=>({id:String(i),decision:'auto'}));
  const dupes=Array.from({length:72},(_,i)=>rows.slice(i*3,i*3+3));
  const keptCopies=g=>[g[0].id],history=[],picked=new Set();let anchor=null,busy=false,stage=1,view='waterfall',stageViews={2:'waterfall'},queue=null,visitedStages=new Set([0,1]);
- const nodes={filter:{value:mode},'ai-filter':{value:'all'}},$=id=>nodes[id],canGo=()=>true,render=()=>{},renderDupes=()=>{},reviewChanged=()=>{},status=s=>{if(!s.startsWith('Removed '))throw Error(s)},closeMenu=()=>{},document={querySelector:()=>({scrollIntoView(){}})};
+ const nodes={filter:{value:mode},'ai-filter':{value:'all'}},$=id=>nodes[id],canGo=()=>true,render=()=>{},renderDupes=()=>{},reviewChanged=()=>{},status=s=>{if(!s.startsWith('Removed '))throw Error(s)},closeMenu=()=>{},cancelRemoval=()=>{},document={querySelector:()=>({scrollIntoView(){}})};
  const matchFilter=(r,f)=>f==='all'||f==='poor'&&isPoor(r)||f==='duplicate-images'&&r.duplicateRemoved;
  ${commit}
  ${navigate}

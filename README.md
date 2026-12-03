@@ -1,3 +1,7 @@
+## Review removal confirmation
+
+Keep toggles protection. Remove requires two activations for the same image or selected group, including keyboard shortcuts. Escape or another action cancels confirmation. Removed images are hidden from normal review but remain accessible via Removed and can be restored or exported; originals are untouched. Use Ctrl/Cmd-click, Shift-click or Ctrl+A for bulk operations. The image context menu offers Clear all marks, which clears Keep marks only. Undo restores the last committed action.
+
 ## AI integration update
 
 Direct local image bytes now use Civitai's `OPEN_MEDIA_UPLOAD` / `MEDIA_UPLOAD_RESULT` contract with `kind: image`, `purpose: generationSource`. The older `OPEN_IMAGE_UPLOAD` bytes variant explicitly refuses generation-source uploads. The host re-encodes image inputs as JPEG; original local files and hashes remain unchanged. No public display-upload fallback, no direct credentials, and no paid submission before an approved quote. The single-file media upload path is subject to host rate limits (8 uploads / 60 seconds); failures stop the queue. Live host compatibility remains to be verified. Host refusals now identify the request operation and show bounded, redacted details.
