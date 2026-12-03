@@ -14,3 +14,20 @@ export function createAttemptJournal(storageProvider=()=>globalThis.localStorage
 }
 
 export function pendingEvidence(report){let records;if(report?.schema==='preflight-vision-experiment-v1'&&Array.isArray(report.results))records=report.results;else if(report?.schema==='preflight-review-v1'&&Array.isArray(report.items))records=report.items.flatMap(r=>Array.isArray(r.historicalGrades)?r.historicalGrades:Array.isArray(r.visionGrades)?r.visionGrades:[]);else throw Error('Choose a Preflight AI report or review JSON');if(records.length>20000)throw Error('Report contains too many attempts');const pending=records.filter(r=>r&&typeof r==='object').map(normalizeAttempt).filter(unresolvedAttempt);return pending.map(r=>{if(!attemptKey(r))throw Error('An uncertain attempt has no usable identity. Reconcile Civitai history before paying again.');return {idempotencyKey:id(r.idempotencyKey)?r.idempotencyKey:undefined,workflowId:id(r.workflowId)&&r.workflowId!=='failed'?r.workflowId:undefined,model:typeof r.model==='string'&&/^[\w./:@+-]{1,180}$/.test(r.model)?r.model:'unknown',rubricVersion:['technical-review-v7','technical-review-v8','technical-review-v9','vision-diagnostic-v1'].includes(r.rubricVersion)?r.rubricVersion:'technical-review-v9',kind:r.kind==='vision-diagnostic'?'vision-diagnostic':'grading',status:'unrated',reason:reasons.includes(r.reason)?r.reason:'unknown_after_submit',settlementStatus:'unknown',reportedBuzz:null,reservedBuzz:Number.isSafeInteger(r.reservedBuzz??r.quotedBuzz)&&(r.reservedBuzz??r.quotedBuzz)>=0?r.reservedBuzz??r.quotedBuzz:undefined,detached:true,captionIncluded:r.captionIncluded===true,captionMode:['compare','edit','image-only'].includes(r.captionMode)?r.captionMode:'compare'}})}
+
+// Opaque Civitai frames cannot use origin storage or Web Locks. Keep the
+// same transaction guards in memory there, without pretending they survive
+// reloads. Never silently discard a journal that was already accessible.
+export function createCompatibleAttemptJournal(storageProvider=()=>globalThis.localStorage,locksProvider=()=>globalThis.navigator?.locks){
+ let storage,sessionStorageOnly=false,sessionLockOnly=false,held=false,backend;
+ const unavailable=e=>['SecurityError','NotSupportedError'].includes(e?.name);
+ const memory=new Map(),memoryStore={get length(){return memory.size},key:i=>[...memory.keys()][i]??null,getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+ function init(){if(backend)return backend;try{storage=storageProvider();if(storage)void storage.length}catch(e){if(!unavailable(e))throw e;storage=null}
+ if(!storage){sessionStorageOnly=true;storage=memoryStore}
+ backend=createAttemptJournal(()=>storage);return backend}
+ async function localExclusive(fn){if(held)throw Error('Another request is already in progress');held=true;try{return await fn()}finally{held=false}}
+ async function exclusive(fn){init();if(sessionStorageOnly||sessionLockOnly)return localExclusive(fn);let locks;try{locks=locksProvider()}catch(e){if(!unavailable(e))throw e;sessionLockOnly=true;return localExclusive(fn)}
+ if(!locks?.request){sessionLockOnly=true;return localExclusive(fn)}
+ let entered=false;try{return await locks.request('dataset-preflight:payment-v1',{ifAvailable:true},lock=>{if(!lock)throw Error('Another Preflight tab is handling a paid request');entered=true;return fn()})}catch(e){if(entered||!unavailable(e))throw e;sessionLockOnly=true;return localExclusive(fn)}}
+ return {read:()=>init().read(),write:r=>init().write(r),remove:r=>init().remove(r),exclusive,get sessionOnly(){return sessionStorageOnly||sessionLockOnly},get persistent(){return !!backend&&!sessionStorageOnly}};
+}
