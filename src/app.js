@@ -6,6 +6,7 @@ import {selectionAfter,createQueue,currentId,advance,moveTo,decisionChanges,visi
 import {fingerprint,groups,activeDuplicateIds,captionFlag,captionIssues,duplicateTags,repeatedTagEntries,dedupeTags,hasTrigger,isPoor,eligible,suggestedKeep,planDuplicateRemovals} from './review.js';
 import {pairFiles,pathOf,sha,pixelStats,localPixelFlags,manifest,validateRatings,csvToBundle,select} from './core.js';
 import {setupGrading} from './grade-ui.js';
+import {setupLocalVision} from './local-vision-ui.js';
 import {installProximityBorders} from './proximity.js';
 import {createBridge} from './civitai-host.js';import {deliver} from './export.js';
 const $=id=>document.getElementById(id);const bridge=createBridge(window,{onState:s=>{$('host').textContent=s;grading?.render()}});if(bridge.embedded)$('host').textContent='Waiting for host';let rows=[],chosen=null,source=null,busy=false,settings=null,originals=new Map(),originalCaptions=new Map(),grading=null,dupes=[],dupeIds=new Set(),reviewed=false,stage=0,visitedStages=new Set([0]);let stageViews={2:'waterfall',3:'waterfall',4:'waterfall'};let inspectUrl=null,inspectId=null,inspectGroup=[],view="waterfall",visibleRows=[],picked=new Set(),anchor=null,queue=null,quickUrl=null,quickUrlId=null,history=[],menuRows=[],menuScope=[],flashTimer=null;const status=s=>{$('status').textContent=s;$('workflow-status').textContent=s};
@@ -178,3 +179,5 @@ syncModelPicker();
 
 // Clicking another control or changing focus by pointer cancels the pending action.
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('[data-remove-target],[data-remove-menu]')&&e.button!==2)cancelRemoval()},true);
+
+setupLocalVision({save,getBusy:()=>busy});
