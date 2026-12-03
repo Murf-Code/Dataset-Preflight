@@ -277,7 +277,13 @@ with sync_playwright() as p:
     page.keyboard.press('Backspace');assert page.locator('#quick-image').get_attribute('alt')=='04-pattern.png'
     page.keyboard.press('Control+z');assert page.locator('#quick-image').get_attribute('alt')=='03-stripes.png'
     page.keyboard.press('ArrowDown');page.keyboard.press('ArrowDown');assert page.locator('#quick-empty').is_visible()
-    page.locator('#quick-continue').click();assert page.locator('#rows').is_visible();assert page.locator('#rows').is_visible()
+    page.locator('#quick-continue').click()
+    assert not page.locator('#inspect-dialog').is_visible()
+    assert page.locator('[data-panel="3"]').is_visible()
+    assert page.locator('[data-stage="3"]').get_attribute('aria-current')=='step'
+    assert page.locator('#grade-prepare').is_disabled()
+    page.locator('[data-stage="2"]').click()
+    assert page.locator('#rows').is_visible()
     assert page.locator('#rows').evaluate("el=>el.classList.contains('waterfall')")
     page.locator('#selection-clear').click() if page.locator('#selection-clear').is_visible() else None
     assert page.locator('#selected-actions').is_hidden()
