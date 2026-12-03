@@ -1,3 +1,7 @@
+## AI assessment v8 (0.10.11)
+
+AI returns core visual observations; Preflight derives advisory suitability as the rounded mean of applicable scores. GOOD requires all scores at least 80 and no defects; POOR requires a coded defect and at least one score below 50; otherwise UNCERTAIN. These are conservative heuristic thresholds, not measured training utility. No automatic removals. Old v7 ratings are historical, and unresolved paid v7 submissions remain recoverable. Quotes show the Buzz reservation, not a guaranteed charge. Host-released responses only; export contains bounded field-level diagnostics and no private upload URLs. NSFW eligibility restrictions remain unchanged.
+
 ## Review removal confirmation
 
 Keep toggles protection. Remove requires two activations for the same image or selected group, including keyboard shortcuts. Escape or another action cancels confirmation. Removed images are hidden from normal review but remain accessible via Removed and can be restored or exported; originals are untouched. Use Ctrl/Cmd-click, Shift-click or Ctrl+A for bulk operations. The image context menu offers Clear all marks, which clears Keep marks only. Undo restores the last committed action.
