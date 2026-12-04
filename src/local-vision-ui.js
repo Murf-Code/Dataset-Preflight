@@ -1,10 +1,11 @@
+import {probePersistence,persistenceLabel} from './storage-probe.js';
 import {createActivity} from './local-activity.js';
 import {renderCapabilities} from './capability-ui.js';
 import {LOCAL_MODELS,localModelProfile,createLocalEngine,browserCapabilities,colorProbeAnswer,RUNTIME_VERSION} from './local-vision.js';
 import {makeVisionChallenge} from './vision-diagnostic.js';
 import {sha} from './core.js';
 export function setupLocalVision({save,getBusy=()=>false}){
- const $=id=>document.getElementById(id),enginePromise=createLocalEngine();let caps=null,checkedAt=null,challenge=null,busy=false,records=[],previewUrl=null;
+ const $=id=>document.getElementById(id),enginePromise=createLocalEngine();let caps=null,checkedAt=null,challenge=null,busy=false,records=[],storageProbe=null,previewUrl=null;
  function showPreview(){const synthetic=$('local-source').value==='synthetic',file=$('local-file').files[0];$('local-preview').hidden=!synthetic||!challenge;const image=$('local-file-preview');if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}image.removeAttribute('src');image.hidden=true;if(!synthetic&&file){previewUrl=URL.createObjectURL(file);image.src=previewUrl;image.hidden=false}}
 
  const status=s=>$('local-vision-status').textContent=s;
@@ -20,10 +21,11 @@ export function setupLocalVision({save,getBusy=()=>false}){
   if(!spec.tasks.includes($('local-task').value))$('local-task').value='caption';
   $('local-question').disabled=busy||$('local-task').value!=='question'||$('local-source').value==='synthetic';
   $('local-file').disabled=busy||$('local-source').value==='synthetic';
-  for(const id of ['local-model','local-task','local-device','local-source','local-consent','local-probe'])$(id).disabled=busy;
-  $('local-run').disabled=busy||!$('local-consent').checked;$('local-run').textContent=busy?'Working…':'Run one local test';$('local-release').disabled=busy;$('local-report').disabled=busy||(!caps&&!records.length);
+  for(const id of ['local-model','local-task','local-device','local-source','local-consent','local-probe','local-storage-probe'])$(id).disabled=busy;
+  $('local-run').disabled=busy||!$('local-consent').checked;$('local-run').textContent=busy?'Working…':'Run one local test';$('local-release').disabled=busy;$('local-report').disabled=busy||(!caps&&!records.length&&!storageProbe);
   $('local-size').textContent=profile.label+' · approximately '+profile.weightMB+' MB of weights, plus runtime and metadata. Cache reuse is not guaranteed.';
  }
+ $('local-storage-probe').onclick=async()=>{if(busy||getBusy())return;busy=true;sync();const panel=$('local-storage-results');panel.hidden=false;panel.textContent='Checking storage permissions…';try{storageProbe=await probePersistence();const head=document.createElement('strong');head.textContent=storageProbe.originType==='opaque'?'Sandboxed browser origin':storageProbe.originType==='named'?'Named browser origin':'Origin type unknown';const grid=document.createElement('dl');grid.className='capability-grid';for(const [key,label] of [['cacheStorage','Cache Storage'],['indexedDB','IndexedDB'],['opfs','Private file storage (OPFS)'],['localStorage','Local storage (small data)']]){const result=storageProbe.methods[key],row=document.createElement('div'),name=document.createElement('dt'),value=document.createElement('dd');row.className='capability-row';name.className='capability-label';name.textContent=label;value.className='capability-value';value.textContent=persistenceLabel(result);value.dataset.tone=['written','retained'].includes(result.state)?'yes':'no';row.append(name,value);grid.append(row)}const note=document.createElement('small');note.className='capability-note';note.textContent='Tiny marker only. Refresh normally, then run this test again to check whether the marker was retained. A successful marker is not proof that hundreds of MB of model weights can be stored.';panel.replaceChildren(head,grid,note)}catch(e){panel.textContent='Storage check failed: '+String(e.message)}finally{busy=false;sync()}};
  $('local-probe').onclick=async()=>{if(busy||getBusy())return;busy=true;sync();try{caps=await browserCapabilities();checkedAt=new Date().toISOString();renderCapabilities($('local-capabilities'),caps);status('Browser capability probe finished.')}catch(e){status(String(e.message))}finally{busy=false;sync()}};
  for(const id of ['local-model','local-task','local-source','local-device','local-consent'])$(id).onchange=sync;
  $('local-source').onchange=()=>{sync();showPreview()};$('local-file').onchange=showPreview;
@@ -47,6 +49,6 @@ export function setupLocalVision({save,getBusy=()=>false}){
   }catch(e){const error=String(e?.message??e).slice(0,1000);records.push({...entry,at:new Date().toISOString(),error,diagnostic:e?.localDiagnostic??null,stages:activity.events});status('Local pilot failed: '+error+' (no remote fallback).')}finally{activity.finish();busy=false;sync()}
  };
  $('local-release').onclick=async()=>{if(busy)return;try{await (await enginePromise).release();status('Released model memory. Browser weight cache is unchanged.')}catch(e){status(e.message)}};
- $('local-report').onclick=()=>{if(!busy&&(caps||records.length))return save({schema:'preflight-local-vision-v1',runtimeVersion:RUNTIME_VERSION,capabilities:caps,capabilitiesCheckedAt:checkedAt,records},'preflight-local-vision.json').catch(e=>status(e.message))};
+ $('local-report').onclick=()=>{if(!busy&&(caps||records.length||storageProbe))return save({schema:'preflight-local-vision-v1',runtimeVersion:RUNTIME_VERSION,capabilities:caps,capabilitiesCheckedAt:checkedAt,records,storageProbe},'preflight-local-vision.json').catch(e=>status(e.message))};
  renderCapabilities($('local-capabilities'),caps);sync();
 }
