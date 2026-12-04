@@ -11,9 +11,9 @@ export function capabilitySummary(caps){
    yesNo('GPU acceleration',caps.webgpu),
    yesNo('Secure browser',caps.secureContext),
    yesNo('Model caching',caps.cacheStorage),
-   yesNo('Multithreaded WASM support',caps.crossOriginIsolated),
+   yesNo('Browser isolation',caps.crossOriginIsolated),
    {label:'Storage estimate',value:caps.storage&&Number.isFinite(caps.storage.quota)?'Available':'Unknown',tone:'neutral'},
-   {label:'Reported system memory',value:memory?caps.deviceMemoryGiB+' GB':'Unknown',tone:'neutral'}
+   {label:'Reported memory',value:memory?caps.deviceMemoryGiB+' GB':'Unknown',tone:'neutral'}
   ],
   note:!caps.cacheStorage?'Model caching unavailable. Downloads may be needed again when reopening the app.':'Cache access works. Persistent model reuse is not guaranteed.'
  };
