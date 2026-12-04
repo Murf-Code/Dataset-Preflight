@@ -291,3 +291,6 @@ section[data-panel="3"],.ai-submit-panel{min-width:0;max-width:100%;box-sizing:b
 .grade-activity-count-row{display:flex;align-items:baseline;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;margin-bottom:7px;font-size:12px}
 #grade-activity-count{color:var(--accent);font-variant-numeric:tabular-nums}
 #grade-activity-totals{color:var(--muted);font-variant-numeric:tabular-nums}
+
+#local-file-preview:not([hidden]){display:block;width:auto;max-width:min(100%,240px);max-height:240px;object-fit:contain;margin:12px 0;border-radius:6px}#local-activity-percent{white-space:nowrap}#local-activity-detail{min-height:1.5em}
+@media(max-width:480px){#local-activity .local-activity-track{flex-wrap:wrap}#local-activity .local-activity-track progress{flex-basis:100%}}
