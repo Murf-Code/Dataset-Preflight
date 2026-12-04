@@ -276,3 +276,10 @@ section[data-panel="3"],.ai-submit-panel{min-width:0;max-width:100%;box-sizing:b
 #local-activity-percent:empty{display:none}
 #local-activity-note{display:block;font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4}
 @media(prefers-reduced-motion:reduce){.local-activity-spinner,.local-activity-track progress:indeterminate{animation:none!important}.local-activity-track progress:indeterminate{background:linear-gradient(90deg,#393939,var(--accent),#393939)}}
+
+/* Results are for reading assessments, not applying review marks. */
+.results-gallery .tile-glass-frame,.results-viewer .quick-frame{cursor:zoom-in}
+.results-viewer .quick-frame{cursor:default}
+.results-gallery .image-score-overlay,.results-viewer .image-score-overlay{border-top-color:#b0ff0055}
+.image-score-empty .image-score-source{margin:4px 0 0}
+@media(hover:none){.results-gallery .image-score-overlay,.results-viewer .image-score-overlay{display:block;opacity:1;transform:none}}
