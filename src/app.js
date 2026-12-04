@@ -7,6 +7,7 @@ import {fingerprint,groups,activeDuplicateIds,captionFlag,captionIssues,duplicat
 import {pairFiles,pathOf,sha,pixelStats,localPixelFlags,manifest,validateRatings,csvToBundle,select} from './core.js';
 import {setupGrading} from './grade-ui.js';
 import {setupLocalVision} from './local-vision-ui.js';
+import {setupIqa} from './iqa-ui.js';
 import {createScoreOverlay,scoreDetails,assessmentBrowseIds} from './score-overlay.js';
 import {installProximityBorders} from './proximity.js';
 import {createBridge} from './civitai-host.js';import {deliver} from './export.js';
@@ -185,3 +186,4 @@ syncModelPicker();
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('[data-remove-target],[data-remove-menu]')&&e.button!==2)cancelRemoval()},true);
 
 setupLocalVision({save,getBusy:()=>busy});
+setupIqa({save,getBusy:()=>busy,setBusy:v=>{busy=v;renderDupes()}});
