@@ -4,14 +4,15 @@ import {LOCAL_MODELS,localModelProfile,createLocalEngine,browserCapabilities,col
 import {makeVisionChallenge} from './vision-diagnostic.js';
 import {sha} from './core.js';
 export function setupLocalVision({save,getBusy=()=>false}){
- const $=id=>document.getElementById(id),enginePromise=createLocalEngine();let caps=null,checkedAt=null,challenge=null,busy=false,records=[];
+ const $=id=>document.getElementById(id),enginePromise=createLocalEngine();let caps=null,checkedAt=null,challenge=null,busy=false,records=[],previewUrl=null;
+ function showPreview(){const synthetic=$('local-source').value==='synthetic',file=$('local-file').files[0];$('local-preview').hidden=!synthetic||!challenge;const image=$('local-file-preview');if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}image.removeAttribute('src');image.hidden=true;if(!synthetic&&file){previewUrl=URL.createObjectURL(file);image.src=previewUrl;image.hidden=false}}
+
  const status=s=>$('local-vision-status').textContent=s;
  const activity=createActivity({render:view=>{
   const panel=$('local-activity');panel.hidden=!view;if(!view)return;
-  $('local-activity-title').textContent=view.title;$('local-activity-time').textContent=view.clock;
-  $('local-activity-detail').textContent=view.detail;$('local-activity-note').textContent=view.note;
+  for(const [id,value] of Object.entries({'local-activity-title':view.title,'local-activity-time':view.clock,'local-activity-detail':view.detail,'local-activity-note':view.note})){if($(id).textContent!==value)$(id).textContent=value}
   const bar=$('local-activity-progress');if(view.percent===null){bar.removeAttribute('value');bar.removeAttribute('aria-valuenow')}else{bar.value=view.percent;bar.setAttribute('aria-valuenow',String(view.percent))}
-  $('local-activity-percent').textContent=view.percent===null?'':view.percent+'%';
+  const label=view.transfer+(view.percent===null?'':(view.transfer?' · ':'')+view.percent+'%');if($('local-activity-percent').textContent!==label)$('local-activity-percent').textContent=label;
  }});
 
  function sync(){
@@ -25,6 +26,7 @@ export function setupLocalVision({save,getBusy=()=>false}){
  }
  $('local-probe').onclick=async()=>{if(busy||getBusy())return;busy=true;sync();try{caps=await browserCapabilities();checkedAt=new Date().toISOString();renderCapabilities($('local-capabilities'),caps);status('Browser capability probe finished.')}catch(e){status(String(e.message))}finally{busy=false;sync()}};
  for(const id of ['local-model','local-task','local-source','local-device','local-consent'])$(id).onchange=sync;
+ $('local-source').onchange=()=>{sync();showPreview()};$('local-file').onchange=showPreview;
  $('local-run').onclick=async()=>{
   if(busy||getBusy()||!$('local-consent').checked)return;
   busy=true;sync();let entry=null;activity.start();$('local-output').textContent='';status('Local test running · no Buzz used');
@@ -33,7 +35,7 @@ export function setupLocalVision({save,getBusy=()=>false}){
    const key=$('local-model').value,task=$('local-task').value,device=$('local-device').value,synthetic=$('local-source').value==='synthetic';
    let blob,expected=null,prompt=$('local-question').value;
    if(synthetic){if(!challenge){challenge=await makeVisionChallenge($('local-preview'));$('local-preview').hidden=false}blob=new Blob([challenge.bytes],{type:'image/png'});expected=challenge.expected;if(task==='question')prompt='What color is the upper shape? Reply with only the color.'}
-   else{blob=$('local-file').files[0];if(!blob)throw Error('Choose a local image first')}
+   else{blob=$('local-file').files[0];if(!blob)throw Error('Choose a local image first')}showPreview();
    // Decode and bound input before model load; no image is sent to a remote service.
    const bmp=await createImageBitmap(blob);try{if(bmp.width*bmp.height>16*1024*1024)throw Error('Pilot supports images up to 16 megapixels')}finally{bmp.close()}
    entry={at:new Date().toISOString(),model:LOCAL_MODELS[key].id,revision:LOCAL_MODELS[key].revision,task,device,source:synthetic?'synthetic':'local-file',imageHash:await sha(await blob.arrayBuffer()),expected,prompt:task==='question'?prompt:undefined,capabilities:caps};
