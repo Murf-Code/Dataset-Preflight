@@ -376,10 +376,27 @@ with sync_playwright() as p:
     page.locator('#mode').select_option('random');page.locator('#percent').fill('0');page.locator('#select').click();assert page.locator('#final-count').inner_text().startswith('1 proposed / 4 imported');assert page.locator('.tile.selected').filter(has_text='01-bird.png').count()==1
     # Test review-mode overlays and download a real archive from the app.
     assert page.locator('#overlay-mode').count()==0;assert page.locator('[data-view=gallery]').count()==0;page.locator('#inspect-close').click() if page.locator('#inspect-dialog.review-viewer').is_visible() else None
+    # Results are read-only even if AI was skipped. No invented scores or editing controls.
+    assert page.locator('#shared-grid.results-gallery').is_visible()
+    assert page.locator('#rows .glass-action').count()==0
+    assert page.locator('#rows .decision-bar').count()==0
+    assert page.locator('#rows .image-score-empty').count()==page.locator('#rows .tile-glass-frame').count()
+    tile=page.locator('.tile[data-id="3"]')
+    tile.focus();page.keyboard.press('d');assert tile.get_attribute('data-review-state')=='untouched'
+    tile.locator('.inspect-trigger').click()
+    assert page.locator('#inspect-dialog.results-viewer').is_visible()
+    assert not page.locator('#inspect-actions').is_visible()
+    assert page.locator('#quick-frame .glass-action:visible').count()==0
+    assert page.locator('#quick-frame .image-score-empty').count()==1
+    page.keyboard.press('d');assert page.locator('#quick-frame').get_attribute('data-review-state')=='untouched'
+    page.locator('#inspect-close').click()
+    # Manual editing remains available at the earlier review stage.
+    page.locator('[data-stage="2"]').click()
     assert page.locator('.tile[data-id="3"] .glass-keep').count()==1
     page.locator('.tile[data-id="3"] .glass-keep').click(force=True)
     assert page.locator('.tile[data-id="3"].protected').count()==1
     page.locator('#undo-review').click();assert page.locator('.tile[data-id="3"].protected').count()==0
+    page.locator('[data-stage="4"]').click()
     with page.expect_download() as dl:
         page.locator('#zip-all').click()
     import zipfile
