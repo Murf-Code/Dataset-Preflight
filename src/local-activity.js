@@ -28,10 +28,11 @@ export function activityView(stage,files,elapsedMs,idleMs){
  const loaded=known.reduce((n,f)=>n+(f.status==='done'?f.total:Math.min(f.total,bytes(f.loaded)??0)),0);
  const unknown=observed.length-known.length;
  const downloading=active.length>0;
+ const selected=downloading?active[Math.floor(seconds/2)%active.length]:null;
  const percent=downloading&&!unknown&&total>0?Math.round(100*loaded/total):null;
  const transfer=downloading?(total>0?fmt(loaded)+' / '+fmt(total)+' of known files':'Waiting for file sizes'):'';
- return {title:downloading?'Downloading model files':title,detail:downloading?active.length+' active · '+done+' of '+observed.length+' discovered files ready':detail,clock,percent,transfer,
- note:idleMs>=30000?'No new runtime update for '+Math.floor(idleMs/1000)+'s. The operation has not returned; it may be slow or stalled.':downloading?'Files can download together. Totals may increase as additional files are discovered.':done?'All discovered files ready. Waiting for initialization or the next stage.':'Time shown is elapsed, not an estimate of time remaining.'};
+ return {title:downloading?'Downloading model files':title,detail:downloading?'Downloading '+selected.file:detail,clock,percent,transfer,
+ note:idleMs>=30000?'No new runtime update for '+Math.floor(idleMs/1000)+'s. The operation has not returned; it may be slow or stalled.':downloading?active.length+' active · '+done+' of '+observed.length+' discovered files ready. Totals may grow as files are discovered.':done?'All discovered files ready. Waiting for initialization or the next stage.':'Time shown is elapsed, not an estimate of time remaining.'};
 }
 export function createActivity({render,now=()=>performance.now(),schedule=(f)=>setInterval(f,250),unschedule=id=>clearInterval(id)}){
  let started=null,updated=0,stage='prepare',timer=null,events=[],files=new Map();
