@@ -378,6 +378,8 @@ with sync_playwright() as p:
     assert page.locator('#overlay-mode').count()==0;assert page.locator('[data-view=gallery]').count()==0;page.locator('#inspect-close').click() if page.locator('#inspect-dialog.review-viewer').is_visible() else None
     # Results are read-only even if AI was skipped. No invented scores or editing controls.
     assert page.locator('#shared-grid.results-gallery').is_visible()
+    assert not page.locator('[data-view="quick"]').is_visible()
+    assert not page.locator('.review-launch-row').is_visible()
     assert page.locator('#rows .glass-action').count()==0
     assert page.locator('#rows .decision-bar').count()==0
     assert page.locator('#rows .image-score-empty').count()==page.locator('#rows .tile-glass-frame').count()
