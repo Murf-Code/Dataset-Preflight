@@ -1,6 +1,6 @@
 import {createActivity} from './local-activity.js';
 import {renderCapabilities} from './capability-ui.js';
-import {LOCAL_MODELS,createLocalEngine,browserCapabilities,colorProbeAnswer,RUNTIME_VERSION} from './local-vision.js';
+import {LOCAL_MODELS,localModelProfile,createLocalEngine,browserCapabilities,colorProbeAnswer,RUNTIME_VERSION} from './local-vision.js';
 import {makeVisionChallenge} from './vision-diagnostic.js';
 import {sha} from './core.js';
 export function setupLocalVision({save,getBusy=()=>false}){
@@ -15,16 +15,16 @@ export function setupLocalVision({save,getBusy=()=>false}){
  }});
 
  function sync(){
-  const spec=LOCAL_MODELS[$('local-model').value];for(const o of $('local-task').options)o.disabled=!spec.tasks.includes(o.value);
+  const spec=LOCAL_MODELS[$('local-model').value],profile=localModelProfile($('local-model').value,$('local-device').value);for(const o of $('local-task').options)o.disabled=!spec.tasks.includes(o.value);
   if(!spec.tasks.includes($('local-task').value))$('local-task').value='caption';
   $('local-question').disabled=busy||$('local-task').value!=='question'||$('local-source').value==='synthetic';
   $('local-file').disabled=busy||$('local-source').value==='synthetic';
   for(const id of ['local-model','local-task','local-device','local-source','local-consent','local-probe'])$(id).disabled=busy;
   $('local-run').disabled=busy||!$('local-consent').checked;$('local-run').textContent=busy?'Working…':'Run one local test';$('local-release').disabled=busy;$('local-report').disabled=busy||(!caps&&!records.length);
-  $('local-size').textContent='Selected weights approximately '+spec.weightMB+' MB, plus runtime and metadata. Cache reuse is not guaranteed.';
+  $('local-size').textContent=profile.label+' · approximately '+profile.weightMB+' MB of weights, plus runtime and metadata. Cache reuse is not guaranteed.';
  }
  $('local-probe').onclick=async()=>{if(busy||getBusy())return;busy=true;sync();try{caps=await browserCapabilities();checkedAt=new Date().toISOString();renderCapabilities($('local-capabilities'),caps);status('Browser capability probe finished.')}catch(e){status(String(e.message))}finally{busy=false;sync()}};
- for(const id of ['local-model','local-task','local-source','local-consent'])$(id).onchange=sync;
+ for(const id of ['local-model','local-task','local-source','local-device','local-consent'])$(id).onchange=sync;
  $('local-run').onclick=async()=>{
   if(busy||getBusy()||!$('local-consent').checked)return;
   busy=true;sync();let entry=null;activity.start();$('local-output').textContent='';status('Local test running · no Buzz used');
@@ -42,7 +42,7 @@ export function setupLocalVision({save,getBusy=()=>false}){
    Object.assign(entry,result,{stages:activity.events});if(synthetic&&task==='question')entry.colorProbe=colorProbeAnswer(result.output,expected.upper_color);
    records.push(entry);$('local-output').textContent=result.output;
    status('Completed · '+(result.warm?'warm in-memory':'model initialization')+' '+result.loadMs+' ms · inference '+result.inferenceMs+' ms'+(entry.colorProbe?' · color probe '+entry.colorProbe.outcome:''));
-  }catch(e){const error=String(e?.message??e).slice(0,1000);records.push({...entry,at:new Date().toISOString(),error,stages:activity.events});status('Local pilot failed: '+error+' (no remote fallback).')}finally{activity.finish();busy=false;sync()}
+  }catch(e){const error=String(e?.message??e).slice(0,1000);records.push({...entry,at:new Date().toISOString(),error,diagnostic:e?.localDiagnostic??null,stages:activity.events});status('Local pilot failed: '+error+' (no remote fallback).')}finally{activity.finish();busy=false;sync()}
  };
  $('local-release').onclick=async()=>{if(busy)return;try{await (await enginePromise).release();status('Released model memory. Browser weight cache is unchanged.')}catch(e){status(e.message)}};
  $('local-report').onclick=()=>{if(!busy&&(caps||records.length))return save({schema:'preflight-local-vision-v1',runtimeVersion:RUNTIME_VERSION,capabilities:caps,capabilitiesCheckedAt:checkedAt,records},'preflight-local-vision.json').catch(e=>status(e.message))};
