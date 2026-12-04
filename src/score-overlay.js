@@ -49,3 +49,11 @@ export function scoreDetails(grades){
  const s=scoreSummary(grades);if(!s)return '';
  return s.metrics.map(m=>m.description+' '+(m.min===null?'not assessed':m.value+'/100')).join(' · ');
 }
+
+// The bulk results viewer is limited to valid current AI assessments in gallery order.
+// Explicit inspection of an unrated image remains a single-image preview, not a review queue.
+export function assessmentBrowseIds(visibleRows,gradesFor,inspectId=null){
+ const rated=visibleRows.filter(r=>scoreSummary(gradesFor(r))).map(r=>r.id);
+ if(inspectId!==null&&!rated.includes(inspectId))return visibleRows.some(r=>r.id===inspectId)?[inspectId]:[];
+ return rated;
+}
