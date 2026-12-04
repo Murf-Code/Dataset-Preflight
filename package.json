@@ -8,7 +8,8 @@
     "build": "node build.mjs",
     "test": "node --test",
     "dev:tunnel": "node serve.mjs --tunnel",
-    "vision:runtime": "node install-vision-runtime.mjs"
+    "vision:runtime": "node install-vision-runtime.mjs",
+    "iqa:runtime": "node install-iqa-runtime.mjs"
   },
   "engines": {
     "node": ">=22"
