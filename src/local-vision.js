@@ -22,7 +22,7 @@ export function colorProbeAnswer(text,expected){
 export async function createLocalEngine({loadRuntime=()=>import('./local-runtime/transformers.min.js'),now=()=>performance.now()}={}){
  let loaded=null,busy=false;
  async function release(){if(busy)throw Error('Local inference is busy');const prior=loaded;loaded=null;if(prior)await prior.model.dispose?.()}
- async function run({key,task,device,blob,prompt='',consent=false,capabilities,progress=()=>{}}){
+ async function run({key,task,device,blob,prompt='',consent=false,capabilities,progress=()=>{},onStage=()=>{}}){
   if(!consent)throw Error('Allow local model download and inference first');
   if(busy)throw Error('Local inference is already running');
   const spec=modelSpec(key,task,device);if(!(blob instanceof Blob)||!blob.size||blob.size>20*1024*1024||!['image/png','image/jpeg','image/webp'].includes(blob.type))throw Error('Choose a PNG, JPEG or WebP under 20 MiB');
@@ -32,30 +32,38 @@ export async function createLocalEngine({loadRuntime=()=>import('./local-runtime
   busy=true;let created=null;const started=now(),warm=!!loaded;
   const files=new Map();const callback=e=>{if(typeof e?.file!=='string')return;const file=e.file.split('/').pop();if(!/^[\w.-]+$/.test(file))return;const item={file,status:String(e.status??''),loaded:Number.isFinite(e.loaded)?e.loaded:null,total:Number.isFinite(e.total)?e.total:null};files.set(file,item);progress(item)};
   try{
+   onStage('runtime');
    const rt=loaded?.rt??await loadRuntime();
    rt.env.allowLocalModels=false;rt.env.allowRemoteModels=true;rt.env.remoteHost='https://huggingface.co/';rt.env.useBrowserCache=!!capabilities?.cacheStorage;rt.env.useFSCache=false;
    rt.env.backends.onnx.wasm.numThreads=1;rt.env.backends.onnx.wasm.proxy=false;rt.env.backends.onnx.wasm.wasmPaths=new URL('./local-runtime/',import.meta.url).href;
    if(!loaded){
     const opts={revision:spec.revision,progress_callback:callback};
+    onStage('processor');
     const processor=await rt.AutoProcessor.from_pretrained(spec.id,opts);
     const cls=key==='florence'?rt.Florence2ForConditionalGeneration:rt.AutoModelForVision2Seq;
+    onStage('model');
     created=await cls.from_pretrained(spec.id,{...opts,device,dtype:spec.dtype});
     loaded={key,device,processor,model:created,rt};created=null;
    }
    const loadMs=Math.round(now()-started);
    const {processor,model}=loaded;
+   onStage('image');
    const t=now();const image=await rt.RawImage.fromBlob(blob);let output;
    if(key==='florence'){
     const token=task==='ocr'?'<OCR>':'<MORE_DETAILED_CAPTION>';
     const inputs=await processor(image,processor.construct_prompts(token));
+    onStage('inference');
     const ids=await model.generate({...inputs,max_new_tokens:100,do_sample:false});
+    onStage('decode');
     const raw=processor.batch_decode(ids,{skip_special_tokens:false})[0];
     output=processor.post_process_generation(raw,token,image.size)[token];
    }else{
     const question=task==='caption'?'Describe the image in one sentence.':prompt.trim();
     const text=processor.apply_chat_template([{role:'user',content:[{type:'image'},{type:'text',text:question}]}],{add_generation_prompt:true});
     const inputs=await processor(text,[image],{do_image_splitting:false});
+    onStage('inference');
     const ids=await model.generate({...inputs,max_new_tokens:task==='caption'?80:32,do_sample:false});
+    onStage('decode');
     const promptLen=inputs.input_ids.dims.at(-1);
     const answerIds=ids.slice(null,[promptLen,null]);
     output=processor.batch_decode(answerIds,{skip_special_tokens:true})[0];
