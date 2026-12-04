@@ -30,3 +30,6 @@ Civitai developer trace; OCR implementation; pinned ONNX runtime/model integrati
 
 ## Local workbench first implementation
 Pinned Transformers.js 3.8.1 browser bundle is staged by `npm run vision:runtime` from its npm package (no install scripts); the dev server permits only the three exact runtime assets. Model downloads require explicit browser consent. Florence-2 revision c08885ed6e828ef96fa098377b8e028a166e6c4f, q8; SmolVLM revision 2bb3f5c5ebd5d778f62f35655fe6dc3628e4f776, q8. One model in memory, explicit WebGPU or WASM, no paid fallback, fixed synthetic source or user-selected local file. Reports record capabilities, output, timings, source hash and weight progress; cache probe is not proof of cross-version retention. Real browser/model integration and download behavior remain unverified.
+
+## Research-only diagnostic controls restored
+At the user's request, the research app permits manually authorized synthetic model sweeps again. The previous zero-pass result and unresolved provider-side delivery issue remain unchanged. A single-model diagnostic is recommended first. The existing consent, quote approval, fresh-price checks, throttling pauses, settlement safeguards and verified-vision requirement for ordinary dataset grading remain active. Main is unchanged. No paid request was made by this change.
