@@ -7,7 +7,8 @@ import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const handler=source.split('\n').find(line=>line.startsWith("document.addEventListener('keydown'"));
 const inspectDecision=source.split('\n').find(line=>line.startsWith('function inspectDecision(')).split('for(const [id,value]')[0];
-assert.ok(handler&&inspectDecision);
+const resultsGuard=source.split('\n').find(line=>line.startsWith('const resultsReadOnly='));
+assert.ok(handler&&inspectDecision&&resultsGuard);
 const run=new Function('fixture',`
  let calls=[],view=fixture.view??'waterfall',stage=fixture.stage??2,busy=!!fixture.busy;
  const rows=['1','2','3'].map(id=>({id})),picked=new Set(fixture.picked??[]),inspectGroup=[];
@@ -20,6 +21,7 @@ const run=new Function('fixture',`
  const applyDecision=(ids,value)=>{calls.push(['apply',ids,value]);return true};
  const quickDecide=value=>calls.push(['advance',fixture.quick,value]);
  const inspect=r=>calls.push(['inspect',r.id]);const moveReview=d=>calls.push(['move',d]);const undoDecision=()=>calls.push(['undo']);
+ ${resultsGuard}
  ${inspectDecision}
  ${handler}
  fn({key:fixture.key??'Delete',ctrlKey:!!fixture.ctrl,metaKey:false,altKey:false,shiftKey:false,repeat:!!fixture.repeat,isComposing:!!fixture.composing,target:{matches:()=>!!fixture.editing,isContentEditable:false,closest:()=>fixture.focus?{dataset:{id:fixture.focus}}:null},preventDefault(){}});
@@ -49,3 +51,5 @@ test('Duplicate stage cannot inherit the hidden Quick Review queue',()=>{
 });
 
 test('Quick Review does not open redundant inspection with W or Up',()=>{for(const key of ['w','ArrowUp'])assert.deepEqual(run({view:'quick',quick:'2',key}),[]);assert.deepEqual(run({view:'waterfall',focus:'2',key:'w'}),[['inspect','2']])});
+
+test('Results hotkeys never change decisions; viewer arrows only browse',()=>{for(const view of ['quick','waterfall'])for(const key of ['a','d','s','Delete','Backspace'])assert.deepEqual(run({view,stage:4,quick:'2',picked:['1'],focus:'2',key}),[]);assert.deepEqual(run({view:'quick',stage:4,quick:'2',key:'ArrowRight'}),[['move',1]]);assert.deepEqual(run({view:'quick',stage:4,quick:'2',key:'ArrowLeft'}),[['move',-1]]);assert.deepEqual(run({view:'quick',stage:4,quick:'2',key:'z',ctrl:true}),[])});
