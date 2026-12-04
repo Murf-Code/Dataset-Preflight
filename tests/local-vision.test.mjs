@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LOCAL_MODELS,modelSpec,createLocalEngine,colorProbeAnswer,browserCapabilities} from '../src/local-vision.js';
+import {LOCAL_MODELS,modelSpec,localModelProfile,createLocalEngine,colorProbeAnswer,browserCapabilities} from '../src/local-vision.js';
 const blob=new Blob([new Uint8Array([1,2,3])],{type:'image/png'});
 function fakeRuntime(){
  const calls=[];const processor=async(...args)=>{calls.push(['process',...args]);return {input_ids:{dims:[1,7]}}};
@@ -8,7 +8,7 @@ function fakeRuntime(){
  const model={generate:async opts=>{calls.push(['generate',opts]);return {slice:(a,b)=>{calls.push(['slice',a,b]);return 'answer'}}},dispose:async()=>calls.push(['dispose'])};
  const cls={from_pretrained:async(id,opts)=>{calls.push(['model',id,opts]);return model}};
  const runtime={env:{backends:{onnx:{wasm:{}}}},AutoProcessor:{from_pretrained:async(id,opts)=>{calls.push(['processor',id,opts]);return processor}},Florence2ForConditionalGeneration:cls,AutoModelForVision2Seq:cls,RawImage:{fromBlob:async b=>{calls.push(['image',b]);return {size:[480,480]}}}};
- return {runtime,calls};
+ return {runtime,calls,processor};
 }
 test('local model registry pins revisions and restricts tasks and backend',()=>{for(const m of Object.values(LOCAL_MODELS))assert.match(m.revision,/^[a-f0-9]{40}$/);assert.throws(()=>modelSpec('florence','question','wasm'));assert.throws(()=>modelSpec('smol','ocr','wasm'));assert.throws(()=>modelSpec('__proto__','caption','wasm'));assert.throws(()=>modelSpec('smol','caption','cloud'))});
 test('consent, input and backend checks happen before loading any runtime',async()=>{let loads=0;const engine=await createLocalEngine({loadRuntime:async()=>{loads++;throw Error('not called')}});const args={key:'smol',task:'question',device:'webgpu',blob,prompt:'color?',capabilities:{webgpu:false}};await assert.rejects(engine.run(args),/Allow/);await assert.rejects(engine.run({...args,consent:true}),/WebGPU/);await assert.rejects(engine.run({...args,consent:true,device:'wasm',blob:new Blob(['x'],{type:'text/plain'})}),/Choose a PNG/);assert.equal(loads,0)});
@@ -18,3 +18,6 @@ test('color probe distinguishes exact answer from ambiguous output',()=>{assert.
 test('missing browser features are reported rather than assumed',async()=>{const c=await browserCapabilities({navigator:{},isSecureContext:false});assert.equal(c.webgpu,false);assert.equal(c.cacheStorage,false);assert.equal(c.storage,null)});
 
 test('engine reports actual stage transitions for cold and warm inference',async()=>{const {runtime}=fakeRuntime();const engine=await createLocalEngine({loadRuntime:async()=>runtime});const stages=[];const args={key:'florence',task:'caption',device:'wasm',blob,consent:true,onStage:s=>stages.push(s)};await engine.run(args);assert.deepEqual(stages,['runtime','processor','model','image','inference','decode']);stages.length=0;await engine.run(args);assert.deepEqual(stages,['runtime','image','inference','decode']);stages.length=0;await engine.run({...args,key:'smol',task:'question',prompt:'What color?'});assert.deepEqual(stages,['runtime','processor','model','image','inference','decode'])});
+
+test('Florence WebGPU uses documented mixed precision while WASM retains q8 control',async()=>{const {runtime,calls}=fakeRuntime();const engine=await createLocalEngine({loadRuntime:async()=>runtime});const args={key:'florence',task:'caption',device:'webgpu',blob,consent:true,capabilities:{webgpu:true}};const r=await engine.run(args);assert.deepEqual(r.dtype,{embed_tokens:'fp16',vision_encoder:'fp16',encoder_model:'q4',decoder_model_merged:'q4'});assert.deepEqual(calls.find(x=>x[0]==='model')[2].dtype,r.dtype);assert.equal(calls.find(x=>x[0]==='process')[2],'<MORE_DETAILED_CAPTION>');assert.equal(localModelProfile('florence','webgpu').weightMB,358);assert.equal(localModelProfile('florence','wasm').dtype,'q8');assert.equal(localModelProfile('smol','webgpu').dtype,'q8');assert.equal(r.diagnostic.rawDecoded,'blue')});
+test('empty or special-token-only generation retains bounded decode diagnostics without marking success',async()=>{const {runtime,processor}=fakeRuntime();processor.batch_decode=()=>['</s><s></s>'];processor.post_process_generation=()=>({'<MORE_DETAILED_CAPTION>':'</s>'});const engine=await createLocalEngine({loadRuntime:async()=>runtime});await assert.rejects(engine.run({key:'florence',task:'caption',device:'wasm',blob,consent:true}),e=>{assert.match(e.message,/no usable text/);assert.equal(e.localDiagnostic.rawDecoded,'</s><s></s>');assert.equal(e.localDiagnostic.parsedType,'string');assert.equal(e.localDiagnostic.dtype,'q8');return true});assert.equal(engine.loaded.key,'florence')});
