@@ -33,3 +33,6 @@ Pinned Transformers.js 3.8.1 browser bundle is staged by `npm run vision:runtime
 
 ## Research-only diagnostic controls restored
 At the user's request, the research app permits manually authorized synthetic model sweeps again. The previous zero-pass result and unresolved provider-side delivery issue remain unchanged. A single-model diagnostic is recommended first. The existing consent, quote approval, fresh-price checks, throttling pauses, settlement safeguards and verified-vision requirement for ordinary dataset grading remain active. Main is unchanged. No paid request was made by this change.
+
+## Storage persistence investigation
+Civitai CLI documentation describes the dev tunnel as an opaque-origin sandbox; published apps ordinarily have a dedicated named origin. See https://github.com/civitai/cli/blob/main/README.md and https://www.npmjs.com/package/@civitai/app-sdk . Do not change sandbox permissions. A separate opt-in tiny-marker probe tests Cache Storage, IndexedDB, OPFS and localStorage; repeated probe after normal refresh checks marker retention. No model downloads or uploads. Live tunnel and published-frame checks still required. No cache backend change yet; a tiny marker is not model-sized storage validation.
