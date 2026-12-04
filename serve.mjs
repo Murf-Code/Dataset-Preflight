@@ -16,7 +16,7 @@ const server=createServer(async(req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   // URL-encoded slash/backslash and traversal must not expose files outside src.
   const rel=pathname==='/'?'index.html':pathname.slice(1);
-  if(rel!=='index.html'&&!/^src\/[a-zA-Z0-9_-]+\.(?:js|mjs|css)$/.test(rel)&&!/^src\/local-runtime\/(?:transformers\.min\.js|ort-wasm-simd-threaded\.jsep\.(?:mjs|wasm))$/.test(rel))throw Error('Not public');
+  if(rel!=='index.html'&&!/^src\/[a-zA-Z0-9_-]+\.(?:js|mjs|css)$/.test(rel)&&!/^src\/local-runtime\/(?:transformers\.min\.js|ort-wasm-simd-threaded\.jsep\.(?:mjs|wasm))$/.test(rel)&&!/^src\/iqa-runtime\/(?:ort\.all\.min\.mjs|ort-wasm-simd-threaded(?:\.jsep)?\.(?:mjs|wasm))$/.test(rel))throw Error('Not public');
   const file=await realpath(resolve(root,rel));
   if(!file.startsWith(root+sep))throw Error('Outside project');
   const data=await readFile(file);
