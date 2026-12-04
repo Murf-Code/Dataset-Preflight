@@ -11,7 +11,7 @@ export function modelSpec(key,task,device){
 export async function browserCapabilities(scope=globalThis){
  const out={secureContext:!!scope.isSecureContext,crossOriginIsolated:!!scope.crossOriginIsolated,webgpu:false,cacheStorage:false,storage:null,deviceMemoryGiB:scope.navigator?.deviceMemory??null};
  try{out.webgpu=!!(await scope.navigator?.gpu?.requestAdapter())}catch{}
- try{const c=await scope.caches?.open('preflight-local-vision-probe-v1');out.cacheStorage=!!c;if(c){const url=new URL('./local-vision-probe',scope.location.href).href;await c.put(url,new Response('probe'));out.cacheStorage=(await (await c.match(url))?.text())==='probe';await c.delete(url)}}catch{}
+ try{const c=await scope.caches?.open('preflight-local-vision-probe-v1');if(c){const url=new URL('./local-vision-probe',scope.location.href).href;await c.put(url,new Response('probe'));out.cacheStorage=(await (await c.match(url))?.text())==='probe';await c.delete(url)}}catch{out.cacheStorage=false}
  try{const s=await scope.navigator?.storage?.estimate();if(s)out.storage={usage:s.usage??null,quota:s.quota??null,persisted:await scope.navigator.storage.persisted?.()??null}}catch{}
  return out;
 }
