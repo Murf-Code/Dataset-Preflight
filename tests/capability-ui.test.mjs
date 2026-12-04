@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {capabilitySummary,renderCapabilities} from '../src/capability-ui.js';
+import {browserCapabilities} from '../src/local-vision.js';
+const caps={secureContext:true,crossOriginIsolated:false,webgpu:true,cacheStorage:false,storage:null,deviceMemoryGiB:32};
+test('unchecked state has no fabricated capability values',()=>{const s=capabilitySummary(null);assert.equal(s.state,'unchecked');assert.deepEqual(s.rows,[])});
+test('capabilities show yes/no and distinguish unavailable caching from unknown memory/storage',()=>{const s=capabilitySummary(caps);assert.equal(s.state,'available');assert.match(s.detail,/execution still needs testing/);assert.deepEqual(s.rows.map(r=>r.value),['Yes','Yes','No','No','Unknown','32 GB']);assert.match(s.note,/Downloads may be needed again/);const limited=capabilitySummary({...caps,webgpu:false,deviceMemoryGiB:null,cacheStorage:true,storage:{quota:1024}});assert.equal(limited.state,'limited');assert.deepEqual(limited.rows.map(r=>r.value),['No','Yes','Yes','No','Available','Unknown']);assert.match(limited.note,/not guaranteed/)});
+function fakeContainer(){
+ const doc={createElement(tag){return {tag,children:[],dataset:{},attrs:{},append(...nodes){this.children.push(...nodes)},setAttribute(k,v){this.attrs[k]=v}}}};
+ return {ownerDocument:doc,children:[],replaceChildren(...nodes){this.children=nodes}}
+}
+test('human-readable renderer replaces old results and has accessible labels',()=>{const root=fakeContainer();renderCapabilities(root,null);assert.equal(root.children.length,1);renderCapabilities(root,caps);assert.equal(root.children[0].dataset.state,'available');assert.equal(root.children[1].tag,'dl');assert.equal(root.children[1].children.length,6);assert.deepEqual(root.children[1].children.map(r=>r.children[1].textContent),['Yes','Yes','No','No','Unknown','32 GB']);renderCapabilities(root,null);assert.equal(root.children.length,1)});
+test('opening the cache alone does not establish that it is writable',async()=>{const result=await browserCapabilities({location:{href:'https://example.test/'},navigator:{},caches:{open:async()=>({put:async()=>{throw Error('denied')}})}});assert.equal(result.cacheStorage,false)});
+test('successful cache write, read and removal enables caching',async()=>{let response,deleted=false;const result=await browserCapabilities({location:{href:'https://example.test/'},navigator:{},caches:{open:async()=>({put:async(_url,r)=>{response=r},match:async()=>response,delete:async()=>{deleted=true}})}});assert.equal(result.cacheStorage,true);assert.equal(deleted,true)});
+test('capability UI avoids raw JSON and allows exporting before inference',async()=>{const html=await readFile(new URL('../index.html',import.meta.url),'utf8');const ui=await readFile(new URL('../src/local-vision-ui.js',import.meta.url),'utf8');assert.ok(html.includes('<div id="local-capabilities"'));assert.ok(!html.includes('<pre id="local-capabilities"'));assert.ok(!ui.includes('JSON.stringify(caps'));assert.ok(ui.includes('capabilities:caps,capabilitiesCheckedAt:checkedAt,records'));assert.ok(ui.includes('busy||(!caps&&!records.length)'))});
