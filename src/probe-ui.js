@@ -9,7 +9,7 @@ export async function runProbe({rows,getFile,signal,status,onRecord,report,seed=
  try{engine=await connectProbe(status,signal);report.model=engine.manifest;
  for(let i=0;i<rows.length;i++){signal.throwIfAborted();const row=rows[i],t=performance.now();status('Encoding '+(i+1)+' / '+rows.length);try{const image=await engine.encodeImage(getFile(row.id)),text=await engine.encodeText(row.caption);encoded.set(row.id,{image,text})}catch(e){const r={image:row.path,sha256:row.imageHash,caption_sha256:row.captionHash,status:'error',error:String(e.message??e),elapsed_ms:Math.round(performance.now()-t)};report.records.push(r);onRecord(r)}await yieldBrowser()}
  // Independent fixed evaluation bank. Keep only 3 shared transfer banks + current image.
- const valid=rows.filter(r=>encoded.has(r.id)),anchors=chooseImages(valid,seed^0x153482,Math.min(3,valid.length));
+ const valid=rows.filter(r=>encoded.has(r.id)),anchors=valid.length?chooseImages(valid,seed^0x153482,Math.min(3,valid.length)):[];
  const buildBank=async(row,ns)=>{const e=encoded.get(row.id),samples=[];for(const t of LEVELS)for(let j=0;j<ns;j++){signal.throwIfAborted();samples.push(await engine.predict(e.image,e.text,t,(seed^0x11f234^Math.imul(j+1,0x9e3779b9))>>>0));await yieldBrowser()}return samples};
  for(const a of anchors){status('Preparing independent transfer control');bank.set(a.id,await buildBank(a,1))}
  report.transfer_anchors=anchors.map(a=>({image:a.path,sha256:a.imageHash,caption_sha256:a.captionHash}));

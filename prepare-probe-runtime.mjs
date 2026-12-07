@@ -6,7 +6,7 @@ import {gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 export const VERSION='1.22.0';
-export const RUNTIME_FILES=['ort.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','LICENSE'];
+export const RUNTIME_FILES=['ort.wasm.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm''];
 const root=fileURLToPath(new URL('.',import.meta.url));
 export const runtimeDir=resolve(root,'.cache','probe-runtime-'+VERSION);
 const hash=b=>createHash('sha256').update(b).digest('hex');
