@@ -148,6 +148,15 @@ def main():
     velocity=Velocity(quantize(load_component(root,"transformer","modeling_auroraimg2.py","AuroraTransformer2DModel"))).eval()
     with torch.no_grad():
         z=encoder(image);context,mask=text(ids)
+    # A small pinned end-to-end reference fixture for browser/backend checks.
+    # Compare uniformly spaced samples of every output, with full finite/shape checks in JS.
+    def signature(t):
+        a=t.detach().cpu().numpy().reshape(-1)
+        ix=np.linspace(0,len(a)-1,min(256,len(a)),dtype=np.int64)
+        return dict(length=len(a),indices=ix.tolist(),values=a[ix].astype(float).tolist())
+    with torch.no_grad():
+        v,features=velocity(z,torch.tensor([.5]),context,mask)
+    self_test=dict(latent=signature(z),context=signature(context),velocity=signature(v),features=signature(features))
     parity={}
     parity["encoder"]=export(encoder,(image,),["image"],["latent"],out/"encoder.onnx")
     parity["text"]=export(text,(ids,),["ids"],["context","mask"],out/"text.onnx")
@@ -158,6 +167,6 @@ def main():
     if sum(f["bytes"] for f in files)>300_000_000:raise RuntimeError("Storage target exceeded; inspect constant folding/weight types before publishing")
     manifest=dict(schema="preflight-aurora100-assets-v1",model=MODEL,revision=REV,files=files,
                   graph_contract="aurora100-flow-head-v1",precision="INT8/FP16 storage, FP32 arithmetic",
-                  parity_relative_rms=parity,encoder_reference="custom mean-patchify-BN path; upstream encoder parity pending")
+                  parity_relative_rms=parity,self_test=self_test,encoder_reference="custom mean-patchify-BN path; upstream encoder parity pending")
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2))
 if __name__=="__main__":main()

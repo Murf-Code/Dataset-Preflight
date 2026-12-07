@@ -2,7 +2,7 @@ name: Export Aurora 100M research package
 on:
   push:
     branches: ['research/diffusion-training-probe']
-    paths: ['tools/export-aurora100.py', 'tools/check-aurora100.mjs', '.github/workflows/aurora100-probe.yml']
+    paths: ['tools/export-aurora100.py', 'tools/check-aurora100.mjs', 'src/aurora100-*.js', 'src/local-analysis-*.js', 'index.html', 'tests/aurora100-browser.py', '.github/workflows/aurora100-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node tools/check-aurora100.mjs
+      - run: python -m pip install playwright==1.51.0 pillow
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/aurora100-browser.py
       - run: cp serve.mjs prepare-vision.mjs prepare-probe-runtime.mjs package.json dist/
       - uses: actions/upload-artifact@v4
         with:

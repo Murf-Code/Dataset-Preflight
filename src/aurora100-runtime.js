@@ -24,8 +24,13 @@ export function prioritizeCaption(c,frequencies,tokenize,budget=190){
  return {text:ids.length?text:original,ids:ids.length?ids:full.slice(0,budget),original_tokens:full.length,retained_tags:selected.length,total_tags:tags.length};
 }
 function check(t,n,name){const data=t?.data;if(!data||data.length!==n||!data.every(Number.isFinite))throw Error('Invalid '+name+' output');return Float32Array.from(data)}
+export function verifySignature(data,fixture,name){
+ if(!fixture||data.length!==fixture.length||fixture.indices.length!==fixture.values.length||!fixture.indices.length)throw Error('Missing or invalid backend reference: '+name);
+ let err=0,energy=0;for(let i=0;i<fixture.indices.length;i++){const actual=data[fixture.indices[i]],expected=fixture.values[i];if(!Number.isFinite(actual)||!Number.isFinite(expected))throw Error('Invalid backend signature: '+name);err+=(actual-expected)**2;energy+=expected**2}
+ const relative=Math.sqrt(err/Math.max(1e-12,energy));if(relative>.01)throw Error(name+' backend parity failed ('+(100*relative).toFixed(3)+'% RMS)');return relative;
+}
 export async function connectAurora100(manifest,device,status,signal){
- if(manifest.graph_contract!==CONTRACT||!manifest.parity_relative_rms)throw Error('100M package has no compatible graph parity contract.');
+ if(manifest.graph_contract!==CONTRACT||!manifest.parity_relative_rms||!manifest.self_test)throw Error('100M package has no compatible graph parity contract.');
  const {lib}=await loadVisionLibrary();
  const tokenizer=new lib.PreTrainedTokenizer(JSON.parse(new TextDecoder().decode(await readModelFile(manifest,'tokenizer.json'))),{model_max_length:192});
  const tokenize=s=>Array.from(tokenizer.encode(s.trim()?' '+s.trim().replace(/\s+/g,' '):'',{add_special_tokens:false}));
@@ -64,11 +69,21 @@ export async function connectAurora100(manifest,device,status,signal){
     try{const v=check(out.velocity,32768,'velocity'),features=check(out.features,256*512,'features');for(let i=0;i<v.length;i++)v[i]-=target[i];return {features,residual:v}}
     finally{for(const y of Object.values(out))y.dispose?.()}
    }
-   // Execute all graphs, not merely an adapter-discovery check.
-   const smoke=await encoder.run({image:T('float32',new Float32Array(196608),[1,3,256,256])});let z;
-   try{z=check(smoke.latent,32768,'smoke latent')}finally{for(const y of Object.values(smoke))y.dispose?.()}
-   const ctx=await encodeText('test',new Map());await predict(z,ctx,.5,42);
-   return {backend,backend_detail:backend==='gpu'?'WebGPU session executed; unsupported operators may run on CPU':'WASM CPU session executed',encodeImage,encodeText,predict,close:async()=>{for(const s of sessions.reverse())await s.release()}};
+   // Run the exact exported reference inputs and compare actual end-to-end outputs.
+   status('Checking '+backend.toUpperCase()+' numerical agreement');
+   const started=performance.now(),image=Float32Array.from({length:196608},(_,i)=>-1+2*i/196607),parity={};
+   const smoke=await encoder.run({image:T('float32',image,[1,3,256,256])});let z;
+   try{z=check(smoke.latent,32768,'smoke latent');parity.latent=verifySignature(z,manifest.self_test.latent,'latent')}finally{for(const y of Object.values(smoke))y.dispose?.()}
+   const ids=new BigInt64Array(192);ids.set([2n,32n,123n,345n,3n]);let context,mask;
+   const tr=await text.run({ids:T('int64',ids,[1,192])});
+   try{context=check(tr.context,192*512,'smoke context');mask=Uint8Array.from(tr.mask.data);if(mask.length!==192||mask.some((v,i)=>v!==Number(ids[i]!==0n)))throw Error('Text mask parity failed');parity.context=verifySignature(context,manifest.self_test.context,'context')}finally{for(const y of Object.values(tr))y.dispose?.()}
+   const vr=await velocity.run({latent:T('float32',z,[1,128,16,16]),timestep:T('float32',Float32Array.of(.5),[1]),context:T('float32',context,[1,192,512]),mask:T('bool',mask,[1,192])});
+   try{for(const [name,length] of [['velocity',32768],['features',256*512]])parity[name]=verifySignature(check(vr[name],length,name),manifest.self_test[name],name)}finally{for(const y of Object.values(vr))y.dispose?.()}
+   const selfTest={relative_rms:parity,wall_ms:Math.round(performance.now()-started)};
+   let encodingFinished=false;
+   return {backend,backend_detail:backend==='gpu'?'WebGPU session passed reference check; unsupported operators may run on CPU':'WASM CPU session passed reference check',selfTest,encodeImage,encodeText,predict,
+    finishEncoding:async()=>{if(encodingFinished)return;encodingFinished=true;for(const session of sessions.splice(0,2))await session.release()},
+    close:async()=>{for(const session of sessions.splice(0).reverse())await session.release()}};
   }catch(e){for(const s of sessions.reverse())await s.release().catch(()=>{});throw e}
  }
  try{return await open(requested)}catch(e){if(device!=='auto'||requested!=='gpu'||signal.aborted)throw e;const fallback=String(e?.message??e);status('WebGPU initialization failed; trying CPU');return {...await open('cpu'),fallback}}
