@@ -16,10 +16,10 @@ export function parseFizgig(text){
  if(r.epoch<lastEpoch||r.step<lastStep)throw Error('Non-monotonic run history; import a single complete run');
  lastEpoch=r.epoch;lastStep=r.step;const key=imageKey(r.key);if(!key)throw Error('Empty image identity');
  if(names.has(key)&&names.get(key)!==r.key)throw Error('Ambiguous normalized log identity: '+r.key);names.set(key,r.key);
- const bucket=Math.min(39,Math.floor(r.t*40));if(r.t_bucket!==undefined&&r.t_bucket!==bucket)throw Error('Logged bucket disagrees with timestep at line '+(i+1));
+ const computed=Math.min(39,Math.floor(r.t*40)),bucket=r.t_bucket??computed;if(!Number.isInteger(bucket)||bucket<0||bucket>39||r.t<bucket/40-0.0000051||r.t>(bucket+1)/40+0.0000051)throw Error('Logged bucket disagrees with timestep at line '+(i+1));
  if(!epochs.has(r.epoch))epochs.set(r.epoch,new Map());const e=epochs.get(r.epoch);
  if(e.has(key))throw Error('Repeated image within epoch; this protocol expects one observation per image per epoch');
- e.set(key,{key,epoch:r.epoch,t:r.t,loss:r.loss});count++;
+ e.set(key,{key,epoch:r.epoch,t:r.t,bucket,loss:r.loss});count++;
  }
  const sorted=[...epochs.keys()].sort((a,b)=>a-b);
  if(!sorted.length||sorted[0]!==1||sorted.some((e,i)=>e!==i+1))throw Error('Reference must start at epoch 1 with consecutive epochs');
@@ -37,7 +37,7 @@ export function matchFizgig(pool,ref){
  return {rows:ref.keys.map(k=>by.get(k)),extra:pool.length-ref.keys.length}
 }
 // Same default numerical watcher for both models; reconstructed, not saved historical verdicts.
-export function replayReference(ref){const w=new LossWatch(),snapshots={},counts=[];for(let ep=1;ep<=ref.complete;ep++){const rows=[...ref.epochs.get(ep).values()];for(const r of rows)w.observe(r.key,ep,r.t,r.loss);const s=w.boundary(ep);counts.push({epoch:ep,mean_raw_loss:avg(rows.map(r=>r.loss)),verdict_counts:verdictCounts(s)});if(milestones.includes(ep)||ep===ref.complete)snapshots[ep]=s}return {snapshots,counts,final:snapshots[ref.complete]}}
+export function replayReference(ref){const w=new LossWatch(),snapshots={},counts=[];for(let ep=1;ep<=ref.complete;ep++){const rows=[...ref.epochs.get(ep).values()];for(const r of rows)w.observe(r.key,ep,(r.bucket+.5)/40,r.loss);const s=w.boundary(ep);counts.push({epoch:ep,mean_raw_loss:avg(rows.map(r=>r.loss)),verdict_counts:verdictCounts(s)});if(milestones.includes(ep)||ep===ref.complete)snapshots[ep]=s}return {snapshots,counts,final:snapshots[ref.complete]}}
 function verdictCounts(s){return Object.values(s).reduce((a,x)=>(a[x.verdict]=(a[x.verdict]??0)+1,a),{})}
 export function ranks(values){const sorted=values.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v||a.i-b.i),out=Array(values.length);for(let i=0;i<sorted.length;){let j=i+1;while(j<sorted.length&&sorted[j].v===sorted[i].v)j++;const rank=(i+j+1)/2;for(let k=i;k<j;k++)out[sorted[k].i]=rank;i=j}return out}
 export function spearman(a,b){if(a.length!==b.length||a.length<3||a.some(x=>!Number.isFinite(x))||b.some(x=>!Number.isFinite(x)))return null;const x=ranks(a),y=ranks(b),mx=avg(x),my=avg(y),sx=x.reduce((s,v)=>s+(v-mx)**2,0),sy=y.reduce((s,v)=>s+(v-my)**2,0);return sx&&sy?x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/Math.sqrt(sx*sy):null}
