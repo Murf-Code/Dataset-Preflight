@@ -20,10 +20,11 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   $('la-mode-description').textContent=mode.value==='quick'?'Lighter grouping and reference training, then confirm uncertain or flagged images.':'More grouping draws, reference training and validation peers. Both modes use Aurora 100M.';
   $('la-device-description').textContent=device.value==='gpu'?gpu+'; explicit GPU request, no whole-model fallback.':device.value==='cpu'?'CPU WebAssembly requested.':'Try WebGPU, then visibly fall back to CPU if initialization fails.';
   $('la-cache-status').textContent=manifest?(cached?.complete?'Files cached · '+mb(cached.bytes)+' · verified before execution':mb(cached?.bytes??0)+' / '+mb(manifest.bytes)+' cached'):'Estimated one-time model download ~250 MB. Check for a packaged model.';
-  download.disabled=busy||!manifest||!!cached?.complete;remove.disabled=busy||!globalThis.caches;refresh.disabled=busy;stop.disabled=!controller;mode.disabled=device.disabled=importer.disabled=busy;
+  download.disabled=busy||!manifest;remove.disabled=busy||!globalThis.caches;refresh.disabled=busy;stop.disabled=!controller||controller.signal.aborted;mode.disabled=device.disabled=importer.disabled=busy;
   start.disabled=busy||uniqueCount<10;start.textContent=busy?'Working…':cached?.complete?'Analyze dataset':manifest?'Download & analyze':'Check model & analyze';start.title=uniqueCount<10?'At least ten distinct image/caption pairs required.':'Experimental 100M training assessment.';
   $('la-empty').textContent=uniqueCount<10?'Import at least ten distinct eligible images. Small groups may remain uncertain.':'Ready to check the model and start an experimental scan.';
   diagnostics.textContent='Requested: '+device.value+' · Last actual backend: '+(actual?actual.detail:'none')+' · '+gpu+' · '+(manifest?'Revision '+manifest.revision+' · '+(manifest.precision??'precision unspecified'):'No verified manifest')+(actual?.fallback?' · Auto fallback: '+actual.fallback:'')+(assetError?' · '+assetError:'');
+  for(const control of [group,color,sort,manual,search,$('la-reset-filters')])control.disabled=busy;
   const matches=currentMatches(),matchedSet=new Set(matches.map(({row})=>identity(row)));
   results.hidden=!report;exporter.disabled=busy||!matches.length;$('la-view').disabled=busy||!matches.length;
   const sig=JSON.stringify([reportVersion,matches.map(({row,r})=>[row.id,row.captionHash,row.decision,r.group,r.status]),group.value,color.value,sort.value,manual.value,search.value,busy,rows.length]);
@@ -45,14 +46,14 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
    body.append(el('strong',row.path),el('span',LABELS[r.status]+' · Group '+r.group,'la-label'),el('small',reviewExplanation(r)),el('small',row.decision==='keep'?'Keep · protected':row.decision==='poor'?'Removed manually':'Unmarked'));
    if(r.first_status&&r.first_status!==r.status)body.append(el('small','After confirmation: '+LABELS[r.first_status]+' → '+LABELS[r.status]));
    const details=el('details');details.append(el('summary','Evidence details'));if(r.reason)details.append(el('small',r.reason));if(Number.isFinite(r.mean_vs_sham))details.append(el('small','Paired contribution '+r.mean_vs_sham.toExponential(3)));if(Number.isFinite(r.caption_tokens))details.append(el('small','Original caption: '+r.caption_tokens+' tokens'));if(Number.isFinite(r.retained_tags))details.append(el('small',r.retained_tags+'/'+r.total_tags+' tags retained'));body.append(details);
-   if(decide){const actions=el('div',null,'la-card-actions');for(const [value,label] of [['keep','Keep'],['poor','Remove'],['auto','Skip']]){const a=el('button',label);a.type='button';a.disabled=busy||row.error||row.decision===value||(row.decision==='keep'&&value==='poor');a.onclick=()=>decide(row,value);actions.append(a)}body.append(actions)}
+   if(decide){const actions=el('div',null,'la-card-actions');for(const [value,label] of [['keep','Keep'],['poor','Remove'],['auto','Skip']]){const a=el('button',label);a.type='button';a.disabled=busy||row.error||row.decision===value||(row.decision==='keep'&&value==='poor');a.setAttribute('aria-label',label+' '+row.path);a.onclick=()=>decide(row,value);actions.append(a)}body.append(actions)}
    card.append(b,body);return card});
   gallery.replaceChildren(...cards);if(!shown.length)gallery.append(el('p','No matching images for these filters. Clear filters or rerun changed captions.'));
  }
  async function operation(fn){
   if(isBusy())return;controller=new AbortController();const signal=controller.signal;assetError='';setBusy(true);renderApp();render();
   try{await fn(signal)}catch(e){assetError=signal.aborted?'Cancelled. Completed model files and previous results were retained.':String(e?.message??e);say(assetError,signal.aborted?'warning':'error')}
-  finally{if(manifest)try{cached=await cacheState(manifest)}catch{}controller=null;setBusy(false);renderApp();render()}
+  finally{if(manifest)try{cached=await cacheState(manifest)}catch{}if(signal.aborted){analysisProgress.hidden=true;$('la-phase').textContent='';}controller=null;setBusy(false);renderApp();render()}
  }
  async function check(signal){say('Checking model package…');gpu=await probeGPU();manifest=await getManifest(signal);cached=await cacheState(manifest);render();return manifest}
  async function prepare(signal){
