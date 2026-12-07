@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 const tunnel=process.argv.includes('--tunnel');
 const root=await realpath(resolve(process.env.APP_ROOT||fileURLToPath(new URL('.',import.meta.url))));
 const port=Number(process.env.PORT||(tunnel?5186:5173));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm'};
 if(!Number.isInteger(port)||port<0||port>65535)throw Error('Invalid PORT');
 const server=createServer(async(req,res)=>{
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(tunnel?{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Content-Security-Policy':'frame-ancestors https://civitai.com https://www.civitai.com https://civitai.red https://www.civitai.red https://civitai.green https://www.civitai.green https://civitai.blue https://www.civitai.blue'}:{})};
@@ -16,7 +16,7 @@ const server=createServer(async(req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   // URL-encoded slash/backslash and traversal must not expose files outside src.
   const rel=pathname==='/'?'index.html':pathname.slice(1);
-  if(rel!=='index.html'&&(!/^src\/[a-zA-Z0-9_-]+\.(?:js|mjs|css)$/.test(rel)))throw Error('Not public');
+  if(rel!=='index.html'&&rel!=='src/mirage-cactus.wasm'&&(!/^src\/[a-zA-Z0-9_-]+\.(?:js|mjs|css)$/.test(rel)))throw Error('Not public');
   const file=await realpath(resolve(root,rel));
   if(!file.startsWith(root+sep))throw Error('Outside project');
   const data=await readFile(file);

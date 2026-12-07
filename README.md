@@ -1,3 +1,7 @@
+## 0.10.23 — browser Mirage gauntlet
+
+Ten-image experimental local screening, twelve stages, opt-in on-demand model download and cache, no paid workflows. See [browser test instructions](experiments/MIRAGE_BROWSER.md). The Python experiment below is developer reference only.
+
 ## Experimental local Mirage Gauntlet
 
 Run a read-only, ten-image, twelve-stage screening experiment with zero Buzz. See [setup, stages and report format](experiments/MIRAGE_GAUNTLET.md). The existing browser app and paid providers are unchanged.
