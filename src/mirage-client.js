@@ -1,3 +1,4 @@
+import {yieldBrowser} from './mirage-scheduler.js';
 import {loadEngine} from './mirage-runtime.js';
 export async function connectMirage(progress,signal){
  let worker,seq=0,pending=new Map(),closed=false;
@@ -23,5 +24,5 @@ export async function connectMirage(progress,signal){
  progress({phase:'fallback',reason:workerFailure});
  const engine=await loadEngine(progress,signal);
  if(signal.aborted){engine.close();signal.throwIfAborted()}
- return {metadata:{...engine.metadata,mode:'main-thread',workerFailure},async describe(p){signal.throwIfAborted();await new Promise(r=>setTimeout(r,0));signal.throwIfAborted();return engine.describe(p)},close:()=>engine.close()}
+ return {metadata:{...engine.metadata,mode:'main-thread',workerFailure},async describe(p){signal.throwIfAborted();const t=performance.now();await yieldBrowser();const schedule_ms=Math.round(performance.now()-t);signal.throwIfAborted();const visibility=globalThis.document?.visibilityState??null;return {...engine.describe(p),schedule_ms,visibility}},close:()=>engine.close()}
 }

@@ -12,7 +12,7 @@ export async function verifyWeights(bytes){
  const gitHash=hex(await crypto.subtle.digest('SHA-1',git));
  if(gitHash!==MODEL.gitBlobSha1)throw Error('Mirage archive checksum mismatch');
  const sha256=hex(await crypto.subtle.digest('SHA-256',bytes));
- if(!sha256.startsWith('4249a0f7')||!sha256.endsWith('f9f237'))throw Error('Mirage SHA-256 fingerprint mismatch');
+ if(sha256!=='4249a0f7515272ff76b9414bec17d7e7daf84b15b66c7fb4f17fce1e66f9f237')throw Error('Mirage SHA-256 fingerprint mismatch');
  return sha256;
 }
 export async function clearModelCache(){try{if(!globalThis.caches)return false;return await caches.delete(CACHE)}catch{return false}}

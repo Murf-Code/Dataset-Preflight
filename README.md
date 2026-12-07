@@ -1,3 +1,7 @@
+## 0.10.24 — optimized Mirage research
+
+[Experiment 2](experiments/MIRAGE_EXPERIMENT_2.md): one primary inference per image, random ten-image sample, original gauntlet retained.
+
 ## 0.10.23 — browser Mirage gauntlet
 
 Ten-image experimental local screening, twelve stages, opt-in on-demand model download and cache, no paid workflows. See [browser test instructions](experiments/MIRAGE_BROWSER.md). The Python experiment below is developer reference only.
