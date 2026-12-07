@@ -8,7 +8,7 @@ const json=async name=>JSON.parse(await readFile(new URL(name,root),'utf8'));
 test('submission has matching npm lockfile, scoped justification and portable build',async()=>{
  const m=await json('block.manifest.json'),p=await json('package.json'),l=await json('package-lock.json');
  assert.equal(m.version,p.version);assert.equal(l.version,p.version);assert.equal(l.packages[''].version,p.version);assert.equal(l.name,p.name);assert.deepEqual(l.packages[''].engines,p.engines);
- assert.deepEqual(m.scopes,['ai:write:budgeted']);assert.deepEqual(Object.keys(m.scopeJustifications),m.scopes);assert.ok(m.scopeJustifications[m.scopes[0]].length<=500);assert.ok(m.scopeJustifications[m.scopes[0]].trim());
+ assert.deepEqual(m.scopes,[]);assert.deepEqual(m.scopeJustifications,{});
  assert.equal(m.type,'block');assert.equal(m.page.path,'/');assert.equal(m.iframe.sandbox,'allow-scripts allow-forms');assert.equal(m.iframe.src,undefined);assert.equal(m.trustTier,undefined);assert.equal(m.buildCommand,'npm run build');assert.equal(m.outputDir,'dist');assert.equal(p.scripts.build,'node build.mjs');await access(new URL('build.mjs',root));
 });
 test('relative browser assets exist with exact Linux case',async()=>{
@@ -23,5 +23,5 @@ for(const tunnel of [false,true])test(`${tunnel?'tunnel':'local'} server serves 
   for(const path of ['/package.json','/package-lock.json','/block.manifest.json','/.env','/tests/submission.test.mjs','/src/%2e%2e%2fpackage.json']){assert.equal((await fetch(base+path)).status,404,path);}
   assert.equal((await fetch(base+'/',{method:'HEAD'})).status,200);assert.equal((await fetch(base+'/',{method:'POST'})).status,405);
   if(tunnel)assert.equal((await fetch(base+'/',{method:'OPTIONS'})).status,204);
- }finally{p.kill();await once(p,'exit').catch(()=>{});}
+ }finally{if(p.exitCode===null&&p.signalCode===null){const exited=once(p,'exit');p.kill();await exited.catch(()=>{});}}
 });

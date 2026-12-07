@@ -4,9 +4,7 @@
   "version": "0.10.30",
   "name": "Dataset Preflight",
   "tagline": "Review dataset quality and training-data selection locally",
-  "scopes": [
-    "ai:write:budgeted"
-  ],
+  "scopes": [],
   "page": {
     "path": "/",
     "title": "Dataset Preflight",
@@ -24,9 +22,7 @@
   "minApiVersion": "1.0",
   "buildCommand": "npm run build",
   "outputDir": "dist",
-  "scopeJustifications": {
-    "ai:write:budgeted": "Opt-in image quality assessment through Civitai vision workflows, with per-request price review."
-  },
+  "scopeJustifications": {},
   "type": "block",
   "category": "utility",
   "repository": "https://github.com/Murf-Code/Dataset-Preflight",
