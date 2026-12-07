@@ -10,3 +10,5 @@ __pycache__/
 .mirage-venv/
 mirage-results*/
 __pycache__/
+
+.cache/

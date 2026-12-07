@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {readFile,realpath} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {prepareVisionRuntime,RUNTIME_FILES} from './prepare-vision.mjs';
 // Only public app assets are served: never expose project metadata, tests, .env or credentials.
 const tunnel=process.argv.includes('--tunnel');
 const root=await realpath(resolve(process.env.APP_ROOT||fileURLToPath(new URL('.',import.meta.url))));
@@ -16,6 +17,11 @@ const server=createServer(async(req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   // URL-encoded slash/backslash and traversal must not expose files outside src.
   const rel=pathname==='/'?'index.html':pathname.slice(1);
+  const runtimeAsset=rel.startsWith('src/vision-runtime/')?rel.slice('src/vision-runtime/'.length):null;
+  if(runtimeAsset&&RUNTIME_FILES.includes(runtimeAsset)&&runtimeAsset!=='LICENSE'){
+   let data;try{data=await readFile(resolve(root,rel))}catch{const dir=await prepareVisionRuntime();data=await readFile(resolve(dir,runtimeAsset))}
+   res.writeHead(200,{...headers,'Content-Type':types[extname(runtimeAsset)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return;
+  }
   if(rel!=='index.html'&&rel!=='src/mirage-cactus.wasm'&&(!/^src\/[a-zA-Z0-9_-]+\.(?:js|mjs|css)$/.test(rel)))throw Error('Not public');
   const file=await realpath(resolve(root,rel));
   if(!file.startsWith(root+sep))throw Error('Outside project');

@@ -1,3 +1,7 @@
+## 0.10.28 — multi-model browser-local research
+
+[Experiment 6](docs/mirage-experiment-6.md) compares Mirage, CLIP, an optional independent ViT-GPT2 captioner and technical measurements. Reuse compatible Experiment 5 evidence. Paid workflows remain unchanged.
+
 ## 0.10.27 — hybrid Mirage research
 
 [Experiment 5](docs/mirage-experiment-5.md): caption normalization, native keywords, referenced boxes, regional quality metrics, controls and isolated Quick Review labels.
