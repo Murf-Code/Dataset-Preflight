@@ -1,3 +1,7 @@
+## 0.10.26 — caption-guided Mirage experiment
+
+[Experiment 4](docs/mirage-experiment-4.md) compares four inference arms on adjustable samples of 10, 25 or 50 images, with experimental controls. Both caption naming conventions are supported.
+
 ## 0.10.25 — Mirage quality calibration
 
 [Experiment 3](docs/mirage-experiment-3.md) adds controlled degradations, optional human labels, improved subject ranking and watermark evidence. Experiments 1 and 2 remain available.
