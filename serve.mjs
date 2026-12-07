@@ -3,11 +3,12 @@ import {readFile,realpath} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {prepareVisionRuntime,RUNTIME_FILES} from './prepare-vision.mjs';
+import {prepareProbeRuntime,RUNTIME_FILES as PROBE_RUNTIME_FILES} from './prepare-probe-runtime.mjs';
 // Only public app assets are served: never expose project metadata, tests, .env or credentials.
 const tunnel=process.argv.includes('--tunnel');
 const root=await realpath(resolve(process.env.APP_ROOT||fileURLToPath(new URL('.',import.meta.url))));
 const port=Number(process.env.PORT||(tunnel?5186:5173));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm','.onnx':'application/octet-stream','.json':'application/json'};
 if(!Number.isInteger(port)||port<0||port>65535)throw Error('Invalid PORT');
 const server=createServer(async(req,res)=>{
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(tunnel?{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Content-Security-Policy':'frame-ancestors https://civitai.com https://www.civitai.com https://civitai.red https://www.civitai.red https://civitai.green https://www.civitai.green https://civitai.blue https://www.civitai.blue'}:{})};
@@ -22,6 +23,9 @@ const server=createServer(async(req,res)=>{
    let data;try{data=await readFile(resolve(root,rel))}catch{const dir=await prepareVisionRuntime();data=await readFile(resolve(dir,runtimeAsset))}
    res.writeHead(200,{...headers,'Content-Type':types[extname(runtimeAsset)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return;
   }
+  const probeRuntime=rel.startsWith('src/probe-runtime/')?rel.slice('src/probe-runtime/'.length):null;
+  const probeAsset=rel.startsWith('src/aurora-probe/')?rel.slice('src/aurora-probe/'.length):null;
+  if((probeRuntime&&PROBE_RUNTIME_FILES.includes(probeRuntime)&&probeRuntime!=='LICENSE')||(probeAsset&&["manifest.json","encoder.onnx","text.onnx","velocity.onnx","tokenizer.json"].includes(probeAsset))){const name=probeRuntime||probeAsset;let data;try{data=await readFile(resolve(root,rel))}catch{data=await readFile(resolve(probeRuntime?await prepareProbeRuntime():resolve(root,'.cache','aurora-probe'),name))}res.writeHead(200,{...headers,'Content-Type':types[extname(name)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}
   if(rel!=='index.html'&&rel!=='src/mirage-cactus.wasm'&&(!/^src\/[a-zA-Z0-9_-]+\.(?:js|mjs|css)$/.test(rel)))throw Error('Not public');
   const file=await realpath(resolve(root,rel));
   if(!file.startsWith(root+sep))throw Error('Outside project');

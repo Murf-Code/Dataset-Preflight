@@ -1,3 +1,7 @@
+# Research branch: diffusion training probe
+
+See [Experiment 8 setup and protocol](docs/training-probe.md). Main is unchanged. This branch replaces AI review with actual miniature diffusion loss measurements.
+
 ## 0.10.29 — optimized local semantic screening and Results
 
 [Experiment 7](docs/mirage-experiment-7.md) adds reusable CLIP text embeddings, concept contrasts, adaptive crop ranking and a real local assessment view in Results. Import Experiment 6 for immediate evidence.
