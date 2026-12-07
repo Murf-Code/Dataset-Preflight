@@ -23,6 +23,8 @@ const server=createServer(async(req,res)=>{
    let data;try{data=await readFile(resolve(root,rel))}catch{const dir=await prepareVisionRuntime();data=await readFile(resolve(dir,runtimeAsset))}
    res.writeHead(200,{...headers,'Content-Type':types[extname(runtimeAsset)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return;
   }
+  const a100=rel.match(/^src\/aurora100-probe\/(manifest\.json|encoder\.onnx|text\.onnx|velocity\.onnx|tokenizer\.json)$/)?.[1];
+  if(a100){let data;try{data=await readFile(resolve(root,rel))}catch{data=await readFile(resolve(root,'.cache','aurora100-probe',a100))}res.writeHead(200,{...headers,'Content-Type':types[extname(a100)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}
   const probeRuntime=rel.startsWith('src/probe-runtime/')?rel.slice('src/probe-runtime/'.length):null;
   const probeAsset=rel.startsWith('src/aurora-probe/')?rel.slice('src/aurora-probe/'.length):null;
   if((probeRuntime&&PROBE_RUNTIME_FILES.includes(probeRuntime)&&probeRuntime!=='LICENSE')||(probeAsset&&["manifest.json","encoder.onnx","text.onnx","velocity.onnx","tokenizer.json"].includes(probeAsset))){const name=probeRuntime||probeAsset;let data;try{data=await readFile(resolve(root,rel))}catch{data=await readFile(resolve(probeRuntime?await prepareProbeRuntime():resolve(root,'.cache','aurora-probe'),name))}res.writeHead(200,{...headers,'Content-Type':types[extname(name)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}
