@@ -1,3 +1,7 @@
+## 0.10.27 — hybrid Mirage research
+
+[Experiment 5](docs/mirage-experiment-5.md): caption normalization, native keywords, referenced boxes, regional quality metrics, controls and isolated Quick Review labels.
+
 ## 0.10.26 — caption-guided Mirage experiment
 
 [Experiment 4](docs/mirage-experiment-4.md) compares four inference arms on adjustable samples of 10, 25 or 50 images, with experimental controls. Both caption naming conventions are supported.

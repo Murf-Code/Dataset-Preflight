@@ -47,12 +47,13 @@ export async function loadEngine(progress=()=>{},signal){
  const out=M._malloc(OUT);if(!out)throw Error('Insufficient WASM output memory');
  let closed=false;
  return {metadata:{...MODEL,sha256:w.sha256,cache:w.cache,load_ms:Math.round(performance.now()-started)},
- describe({rgb,width,height,options}){
+ describe({rgb,width,height,options,keywords=null,language=null}){
   if(closed)throw Error('Engine closed');
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>1024*1024||rgb.byteLength!==width*height*3)throw Error('Invalid RGB input');
+  if(keywords!==null&&(!Array.isArray(keywords)||keywords.length>32||keywords.some(k=>typeof k!=='string'||k.length>128||/[\r\n\0]/.test(k))))throw Error('Invalid Mirage keywords');
   const p=M._malloc(rgb.byteLength);if(!p)throw Error('Insufficient WASM image memory');
   try{M.HEAPU8.set(new Uint8Array(rgb),p);const start=performance.now();
-   const rc=M.ccall('cactus_describe','number',['number','number','number','string','string','string','number','number'],[p,width,height,JSON.stringify(options),null,null,out,OUT]);
+   const rc=M.ccall('cactus_describe','number',['number','number','number','string','string','string','number','number'],[p,width,height,JSON.stringify(options),language,keywords?.length?keywords.join('\n'):null,out,OUT]);
    if(rc<0)throw Error(M.UTF8ToString(M._cactus_last_error())||'Mirage inference failed');
    return {raw:parse(M.UTF8ToString(out)),engine_ms:Math.round(performance.now()-start)}
   }finally{M._free(p)}
