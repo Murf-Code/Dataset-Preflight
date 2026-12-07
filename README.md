@@ -1,3 +1,7 @@
+## Experimental local Mirage Gauntlet
+
+Run a read-only, ten-image, twelve-stage screening experiment with zero Buzz. See [setup, stages and report format](experiments/MIRAGE_GAUNTLET.md). The existing browser app and paid providers are unchanged.
+
 ## 0.10.22 — actual model test quotes before approval
 
 One synthetic upload obtains individually paced Civitai quotes for each remaining catalog model. No paid submissions occur before approval. The sum of successful host quotes appears at the top of Model Testing with approval, stop and live progress controls. Each approved model receives fresh identical image bytes and a fresh quote; if that quote increases, the batch pauses before submitting that model and requires updated approval. Actual settled charges can still differ; the 30 Buzz per-model diagnostic declaration is unchanged. Quote failures are not vision failures. The results list is scrollable. Normal grading remains unchanged.

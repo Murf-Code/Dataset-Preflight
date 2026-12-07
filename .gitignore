@@ -5,3 +5,8 @@ dist/
 *.log
 *.zip
 __pycache__/
+
+# Local Mirage experiment artifacts
+.mirage-venv/
+mirage-results*/
+__pycache__/

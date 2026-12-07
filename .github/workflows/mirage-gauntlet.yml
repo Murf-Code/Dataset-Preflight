@@ -1,0 +1,25 @@
+name: Mirage gauntlet unit tests
+on:
+  push:
+    paths:
+      - 'experiments/**'
+      - 'tests/test_mirage_gauntlet.py'
+      - '.github/workflows/mirage-gauntlet.yml'
+  pull_request:
+    paths:
+      - 'experiments/**'
+      - 'tests/test_mirage_gauntlet.py'
+      - '.github/workflows/mirage-gauntlet.yml'
+jobs:
+  mock-tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "Pillow>=10,<13" "numpy>=1.26,<3"
+      - run: python -m unittest discover -s tests -p test_mirage_gauntlet.py
