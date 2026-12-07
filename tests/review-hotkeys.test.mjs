@@ -15,6 +15,7 @@ const run=new Function('fixture',`
  const document={addEventListener:(name,cb)=>fn=cb};
  const dialog={open:!!fixture.inspect||fixture.view==='quick'&&fixture.stage!==1,close(){this.open=false;calls.push(['close'])}};
  const $=id=>id==='inspect-dialog'?dialog:{hidden:true};
+ const researchReview={choose(value){if(!fixture.research)return false;calls.push(['research',fixture.quick,value]);return true}};
  const quickCurrent=()=>rows.find(r=>r.id===fixture.quick);
  const scopeIds=()=>fixture.scope??['1','2','3'];
  const applyDecision=(ids,value)=>{calls.push(['apply',ids,value]);return true};
@@ -49,3 +50,5 @@ test('Duplicate stage cannot inherit the hidden Quick Review queue',()=>{
 });
 
 test('Quick Review does not open redundant inspection with W or Up',()=>{for(const key of ['w','ArrowUp'])assert.deepEqual(run({view:'quick',quick:'2',key}),[]);assert.deepEqual(run({view:'waterfall',focus:'2',key:'w'}),[['inspect','2']])});
+
+test('Research labels are intercepted before dataset mutation or queue advancement',()=>{for(const [key,value] of [['d','keep'],['Delete','poor'],['s','auto']])assert.deepEqual(run({view:'quick',quick:'2',key,research:true}),[['research','2',value]])});
