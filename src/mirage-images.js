@@ -16,3 +16,21 @@ export async function variant(ctx,tag){const s=ctx.source,w=s.width,h=s.height;i
  const c=canvas(w,h),g=c.getContext('2d');if(tag==='flip'){g.translate(w,0);g.scale(-1,1);g.drawImage(s,0,0)}
  else if(tag.startsWith('blur_')){const r=Number(tag.split('_')[1])*Math.max(w,h)/512;if(!('filter' in g))throw Error('Canvas blur unavailable');g.fillStyle='#808080';g.fillRect(0,0,w,h);g.filter='blur('+r+'px)';g.drawImage(s,0,0);g.filter='none'}else throw Error('Unknown variant');return rgb(c)
 }
+
+export function noisePixels(data,sigma,seed){let state=seed>>>0;const u=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return (state+.5)/4294967296};for(let i=0;i<data.length;i+=4){const n=Math.sqrt(-2*Math.log(u()))*Math.cos(2*Math.PI*u())*sigma;for(let c=0;c<3;c++)data[i+c]=Math.round(Math.max(0,Math.min(255,data[i+c]+n)))}return data}
+export function exposurePixels(data,stops){for(let i=0;i<data.length;i+=4)for(let c=0;c<3;c++){const s=data[i+c]/255,l=s<=.04045?s/12.92:((s+.055)/1.055)**2.4,v=Math.min(1,l*2**stops);data[i+c]=Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))}return data}
+export function obstructionRect(b,w,h,f){if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])return null;const q=Math.sqrt(f),bw=(b[2]-b[0])*w/1000,bh=(b[3]-b[1])*h/1000,cx=(b[0]+b[2])*w/2000,cy=(b[1]+b[3])*h/2000,x=Math.max(0,Math.floor(cx-bw*q/2)),y=Math.max(0,Math.floor(cy-bh*q/2)),x1=Math.min(w,Math.ceil(cx+bw*q/2)),y1=Math.min(h,Math.ceil(cy+bh*q/2));return {x,y,width:x1-x,height:y1-y,actual_box_fraction:(x1-x)*(y1-y)/(bw*bh)}}
+export function rasterTechnical(ctx){const c=ctx.source;return technical({source:c,native:c,width:c.width,height:c.height})}
+export async function degrade(ctx,spec,subject,seed){
+ const s=ctx.source,w=s.width,h=s.height,c=canvas(w,h),g=c.getContext('2d',{willReadFrequently:true});let parameters={operation:spec.operation,value:spec.value};
+ if(spec.operation==='blur'){
+ if(!('filter' in g))throw Error('Canvas blur unavailable');
+ const radius=spec.value*Math.max(w,h)/512,pad=Math.ceil(radius*4),p=canvas(w+2*pad,h+2*pad),pg=p.getContext('2d');pg.drawImage(s,pad,pad);
+ for(const a of [[0,0,w,1,pad,0,w,pad],[0,h-1,w,1,pad,pad+h,w,pad],[0,0,1,h,0,pad,pad,h],[w-1,0,1,h,pad+w,pad,pad,h],[0,0,1,1,0,0,pad,pad],[w-1,0,1,1,pad+w,0,pad,pad],[0,h-1,1,1,0,pad+h,pad,pad],[w-1,h-1,1,1,pad+w,pad+h,pad,pad]])pg.drawImage(s,...a);
+ g.filter='blur('+radius+'px)';g.drawImage(p,-pad,-pad);g.filter='none';parameters.radius_px=radius;
+ }else if(spec.operation==='jpeg'){const blob=await new Promise((resolve,reject)=>s.toBlob(b=>b?resolve(b):reject(Error('JPEG encoding failed')),'image/jpeg',spec.value/100));const b=await createImageBitmap(blob);try{g.drawImage(b,0,0);parameters.encoded_bytes=blob.size}finally{b.close()}}
+ else{g.drawImage(s,0,0);if(spec.operation==='noise'||spec.operation==='exposure'){const p=g.getImageData(0,0,w,h);if(spec.operation==='noise'){parameters.seed=(seed^(parseInt(ctx.row?.imageHash?.slice(0,8)||'0',16)||0))>>>0;noisePixels(p.data,spec.value,parameters.seed)}else exposurePixels(p.data,spec.value);g.putImageData(p,0,0)}
+ else if(spec.operation==='obstruction'){const b=bbox(subject),r=obstructionRect(b,w,h,spec.value);if(!r)return null;g.fillStyle='#808080';g.fillRect(r.x,r.y,r.width,r.height);parameters={...parameters,...r,baseline_bbox:b}}
+ else throw Error('Unknown degradation')}
+ return {image:rgb(c),technical:rasterTechnical({source:c}),parameters}
+}

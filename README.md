@@ -1,3 +1,7 @@
+## 0.10.25 — Mirage quality calibration
+
+[Experiment 3](docs/mirage-experiment-3.md) adds controlled degradations, optional human labels, improved subject ranking and watermark evidence. Experiments 1 and 2 remain available.
+
 ## 0.10.24 — optimized Mirage research
 
 [Experiment 2](experiments/MIRAGE_EXPERIMENT_2.md): one primary inference per image, random ten-image sample, original gauntlet retained.
