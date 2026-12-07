@@ -8,7 +8,7 @@ const setPref=(key,value)=>{try{localStorage.setItem('preflight-analysis-'+key,v
 const identity=r=>r.imageHash+'\0'+r.captionHash;
 export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,save,inspect,openResults,decide}){
  const $=id=>document.getElementById(id),start=$('la-start'),mode=$('la-mode'),device=$('la-device'),download=$('la-download'),remove=$('la-clear'),refresh=$('la-refresh'),stop=$('la-stop'),progress=$('la-progress'),analysisProgress=$('la-analysis-progress'),message=$('la-status'),source=$('la-source'),results=$('la-results'),gallery=$('la-gallery'),group=$('la-group'),color=$('la-color'),sort=$('la-sort'),manual=$('la-manual'),search=$('la-search'),importer=$('la-import'),exporter=$('la-export'),overview=$('la-overview'),diagnostics=$('la-diagnostics');
- let manifest=null,cached=null,controller=null,report=null,imported=false,gpu='Not checked',actual=null,deviceTest=null,assetError='',signature='',generation=0,reportVersion=0;
+ let manifest=null,cached=null,controller=null,report=null,imported=false,gpu='Not checked',actual=null,assetError='',signature='',generation=0,reportVersion=0;
  const say=(s,tone='neutral')=>{message.textContent=s;message.dataset.tone=tone};
  const eligible=()=>getRows().filter(r=>!r.error&&r.decision!=='poor');
  mode.value=['quick','deep'].includes(getPref('mode','quick'))?getPref('mode','quick'):'quick';device.value=['auto','cpu','gpu'].includes(getPref('device','auto'))?getPref('device','auto'):'auto';
@@ -20,10 +20,10 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   $('la-mode-description').textContent=mode.value==='quick'?'Lighter grouping and reference training, then confirm uncertain or flagged images.':'More grouping draws, reference training and validation peers. Both modes use Aurora 100M.';
   $('la-device-description').textContent=device.value==='gpu'?gpu+'; explicit GPU request, no whole-model fallback.':device.value==='cpu'?'CPU WebAssembly requested.':'Try WebGPU, then visibly fall back to CPU if initialization fails.';
   $('la-cache-status').textContent=manifest?(cached?.complete?'Files cached · '+mb(cached.bytes)+' · verified before execution':mb(cached?.bytes??0)+' / '+mb(manifest.bytes)+' cached'):'Estimated one-time model download ~250 MB. Check for a packaged model.';
-  download.disabled=busy||!manifest;remove.disabled=busy||!globalThis.caches;refresh.disabled=busy;$('la-test-device').disabled=busy;stop.disabled=!controller||controller.signal.aborted;mode.disabled=device.disabled=importer.disabled=busy;
+  download.disabled=busy||!manifest;remove.disabled=busy||!globalThis.caches;refresh.disabled=busy;stop.disabled=!controller||controller.signal.aborted;mode.disabled=device.disabled=importer.disabled=busy;
   start.disabled=busy||uniqueCount<10;start.textContent=busy?'Working…':cached?.complete?'Analyze dataset':manifest?'Download & analyze':'Check model & analyze';start.title=uniqueCount<10?'At least ten distinct image/caption pairs required.':'Experimental 100M training assessment.';
-  $('la-empty').textContent=uniqueCount<10?'Import at least ten distinct eligible images. Small groups may remain uncertain.':'Ready to start an experimental scan. CPU analysis may be slow; try the device test first.';
-  diagnostics.textContent='Requested: '+device.value+' · Last actual backend: '+(actual?actual.detail:'none')+' · '+gpu+' · '+(manifest?'Revision '+manifest.revision+' · '+(manifest.precision??'precision unspecified'):'No verified manifest')+(actual?.fallback?' · Auto fallback: '+actual.fallback:'')+(deviceTest?' · Device test: '+JSON.stringify(deviceTest):'')+(assetError?' · '+assetError:'');
+  $('la-empty').textContent=uniqueCount<10?'Import at least ten distinct eligible images. Small groups may remain uncertain.':'Ready to start an experimental scan. The processing device is checked automatically before analysis.';
+  diagnostics.textContent='Requested: '+device.value+' · Last actual backend: '+(actual?actual.detail:'none')+' · '+gpu+' · '+(manifest?'Revision '+manifest.revision+' · '+(manifest.precision??'precision unspecified'):'No verified manifest')+(actual?.fallback?' · Auto fallback: '+actual.fallback:'')+(actual?.self_test?' · Backend parity: '+JSON.stringify(actual.self_test.relative_rms):'')+(assetError?' · '+assetError:'');
   for(const control of [group,color,sort,manual,search,$('la-reset-filters')])control.disabled=busy;
   const matches=currentMatches(),matchedSet=new Set(matches.map(({row})=>identity(row)));
   results.hidden=!report;exporter.disabled=busy||!matches.length;$('la-view').disabled=busy||!matches.length;
@@ -65,13 +65,6 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
  }
  refresh.onclick=()=>operation(async signal=>{await check(signal);say('Package available. The actual backend is checked when analysis starts.','success')});
  download.onclick=()=>operation(async signal=>{await prepare(signal);say('Model files verified and cached.','success')});
- $('la-test-device').onclick=()=>operation(async signal=>{
-  await prepare(signal);progress.hidden=true;analysisProgress.hidden=false;analysisProgress.removeAttribute('value');$('la-phase').textContent='Testing processing device';
-  deviceTest=null;actual=null;
-  const result=await runLocalWorker({manifest,rows:[],mode:mode.value,device:device.value,task:'device-test',signal,onBackend:b=>{actual=b;render()},onProgress:p=>say(p.detail??p.phase)});
-  deviceTest=result;analysisProgress.max=1;analysisProgress.value=1;$('la-phase').textContent='Device test complete';
-  say(result.backend_detail+'. Image encoding, caption encoding and adapter update passed.'+(result.fallback?' Auto fallback: '+result.fallback:''),result.fallback?'warning':'success');render();
- });
  start.onclick=()=>operation(async signal=>{
   const pool=eligible();if(new Set(pool.map(identity)).size<10)throw Error('At least ten distinct image/caption pairs are required.');
   await prepare(signal);progress.hidden=true;analysisProgress.hidden=false;analysisProgress.removeAttribute('value');$('la-phase').textContent='Initializing model';
@@ -83,7 +76,7 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   }});
   signal.throwIfAborted();matchAnalysis(next,pool);report=next;imported=false;reportVersion++;signature='';analysisProgress.max=1;analysisProgress.value=1;$('la-phase').textContent='Analysis complete';say('Analysis complete. Review the evidence before changing training selections.','success');render();
  });
- remove.onclick=()=>{if(!confirm('Remove only cached Aurora 100M model files? Dataset images and review decisions are unchanged.'))return;operation(async()=>{await clearModelCache();cached=null;manifest=null;progress.hidden=true;analysisProgress.hidden=true;actual=null;deviceTest=null;assetError='';$('la-download-label').textContent='';say('Local 100M model cache cleared.','success')})};
+ remove.onclick=()=>{if(!confirm('Remove only cached Aurora 100M model files? Dataset images and review decisions are unchanged.'))return;operation(async()=>{await clearModelCache();cached=null;manifest=null;progress.hidden=true;analysisProgress.hidden=true;actual=null;assetError='';$('la-download-label').textContent='';say('Local 100M model cache cleared.','success')})};
  stop.onclick=()=>{say('Cancelling…','warning');stop.disabled=true;controller?.abort()};
  importer.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||isBusy())return;const token=++generation;try{if(file.size>50*1024*1024)throw Error('Report exceeds 50 MiB.');const next=JSON.parse(await file.text());if(token!==generation||isBusy())return;const matches=matchAnalysis(next,getRows());if(!matches.length)throw Error('No exact image and caption hash matches.');report=next;imported=true;reportVersion++;signature='';say('Imported '+matches.length+' matching research records. No new analysis performed.','success');render();renderApp()}catch(e){say(String(e?.message??e),'error')}};
  exporter.onclick=()=>{if(report&&!isBusy())save({...report,review_exported_utc:new Date().toISOString(),review_decisions:currentMatches().map(({row})=>({image:row.path,sha256:row.imageHash,caption_sha256:row.captionHash,decision:row.decision}))},'preflight-analysis-evidence.json').catch(e=>say(e.message,'error'))};

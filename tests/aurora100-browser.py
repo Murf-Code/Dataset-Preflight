@@ -36,17 +36,27 @@ try:
         assert not page.locator("#probe-start").is_visible()
         assert page.locator("#la-start").is_disabled()
         page.locator("#la-device").select_option("cpu")
-        page.locator("#la-test-device").click()
-        page.wait_for_function("document.querySelector('#la-status').dataset.tone==='success' || document.querySelector('#la-status').dataset.tone==='error'",timeout=360000)
-        status=page.locator("#la-status").inner_text()
-        assert "adapter update passed" in status,status
-        print("Real browser CPU device test:",status,flush=True)
-        assert "WASM CPU session passed" in page.locator("#la-diagnostics").text_content()
-        # A second test must reuse cache instead of requesting model graph bytes.
+        assert page.locator("#la-test-device").count()==0
+        # Exercise the real internal device diagnostic without adding a public action.
+        page.locator("#la-refresh").click()
+        page.wait_for_function("!document.querySelector('#la-download').disabled")
+        page.locator("#la-download").click()
+        page.wait_for_function("document.querySelector('#la-status').textContent.includes('verified and cached') || document.querySelector('#la-status').dataset.tone==='error'",timeout=360000)
+        assert "verified and cached" in page.locator("#la-status").inner_text()
+        run_device="""async () => {
+          const {getManifest}=await import('/src/local-analysis-assets.js');
+          const {runLocalWorker}=await import('/src/aurora100-runner.js');
+          const signal=new AbortController().signal;
+          return runLocalWorker({manifest:await getManifest(signal),rows:[],device:'cpu',mode:'quick',task:'device-test',signal});
+        }"""
+        result=page.evaluate(run_device)
+        assert result["backend"]=="cpu" and "passed reference check" in result["backend_detail"],result
+        assert result["self_test"]["relative_rms"] and all(v<=.01 for v in result["self_test"]["relative_rms"].values())
+        assert isinstance(result["adapter_after"],(float,int))
+        print("Real browser CPU device test:",result,flush=True)
         requests=[];page.on("request",lambda r:requests.append(r.url))
-        page.locator("#la-test-device").click()
-        page.wait_for_function("document.querySelector('#la-status').dataset.tone==='success' || document.querySelector('#la-status').dataset.tone==='error'",timeout=360000)
-        assert "adapter update passed" in page.locator("#la-status").inner_text()
+        again=page.evaluate(run_device)
+        assert again["backend"]=="cpu"
         assert not any("aurora100-probe/" in u and ".onnx" in u for u in requests),requests
         report={"schema":"preflight-local-analysis-v1","complete":True,"model":"synthetic UI fixture","records":records}
         page.locator("#la-import").set_input_files({"name":"evidence.json","mimeType":"application/json","buffer":json.dumps(report).encode()})

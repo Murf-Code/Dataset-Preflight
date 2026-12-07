@@ -9,3 +9,5 @@ Download and cache the revision-scoped model; the cache checks SHA-256 and size 
  
 ## Review
 Import existing hash-verified 11B.6 evidence or 100M reports, filter by group/color/manual decision/name, inspect through the original viewer, or use card actions. Export includes original numerical evidence and separately recorded manual decisions. Prior evidence remains visible if a later analysis is cancelled. Captions and image bytes remain unchanged.
+
+The public workflow automatically checks backend numerical parity before analyzing any images. The internal device-only diagnostic remains available to automated browser tests; no separate device-test button is shown to users.
