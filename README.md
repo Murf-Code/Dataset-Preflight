@@ -1,3 +1,7 @@
+## 0.10.31 — Experiment 8B calibration
+
+Browser-local optimizer sweep, balanced exposure, independent evaluation and caption crossover. See [training probe protocol](docs/training-probe.md).
+
 # Research branch: diffusion training probe
 
 See [Experiment 8 setup and protocol](docs/training-probe.md). Main is unchanged. This branch replaces AI review with actual miniature diffusion loss measurements.
