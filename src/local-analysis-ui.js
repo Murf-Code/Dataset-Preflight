@@ -1,45 +1,89 @@
-import {getManifest,cacheState,downloadModel,clearModelCache,probeGPU,MODEL} from './local-analysis-assets.js';
+import {getManifest,cacheState,downloadModel,clearModelCache,probeGPU} from './local-analysis-assets.js';
 import {matchAnalysis,groupSummary,reviewExplanation,LABELS,COLORS} from './local-analysis-results.js';
+import {runLocalWorker} from './aurora100-runner.js';
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=String(text);if(cls)e.className=cls;return e};
 const mb=n=>(n/1e6).toFixed(1)+' MB';
-export function setupLocalAnalysis({getRows,isBusy,setBusy,renderApp,save,inspect,openResults}){
- const $=id=>document.getElementById(id),start=$('la-start'),mode=$('la-mode'),device=$('la-device'),download=$('la-download'),remove=$('la-clear'),refresh=$('la-refresh'),stop=$('la-stop'),progress=$('la-progress'),message=$('la-status'),source=$('la-source'),results=$('la-results'),gallery=$('la-gallery'),group=$('la-group'),color=$('la-color'),sort=$('la-sort'),importer=$('la-import'),exporter=$('la-export'),overview=$('la-overview'),diagnostics=$('la-diagnostics');
- let manifest=null,cached=null,controller=null,report=null,gpu='Not checked',assetError='',signature='',generation=0;
- const say=s=>message.textContent=s;
+const getPref=(key,fallback)=>{try{return localStorage.getItem('preflight-analysis-'+key)||fallback}catch{return fallback}};
+const setPref=(key,value)=>{try{localStorage.setItem('preflight-analysis-'+key,value)}catch{}};
+const identity=r=>r.imageHash+'\0'+r.captionHash;
+export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,save,inspect,openResults,decide}){
+ const $=id=>document.getElementById(id),start=$('la-start'),mode=$('la-mode'),device=$('la-device'),download=$('la-download'),remove=$('la-clear'),refresh=$('la-refresh'),stop=$('la-stop'),progress=$('la-progress'),analysisProgress=$('la-analysis-progress'),message=$('la-status'),source=$('la-source'),results=$('la-results'),gallery=$('la-gallery'),group=$('la-group'),color=$('la-color'),sort=$('la-sort'),manual=$('la-manual'),search=$('la-search'),importer=$('la-import'),exporter=$('la-export'),overview=$('la-overview'),diagnostics=$('la-diagnostics');
+ let manifest=null,cached=null,controller=null,report=null,imported=false,gpu='Not checked',actual=null,assetError='',signature='',generation=0,reportVersion=0;
+ const say=(s,tone='neutral')=>{message.textContent=s;message.dataset.tone=tone};
+ const eligible=()=>getRows().filter(r=>!r.error&&r.decision!=='poor');
+ mode.value=['quick','deep'].includes(getPref('mode','quick'))?getPref('mode','quick'):'quick';device.value=['auto','cpu','gpu'].includes(getPref('device','auto'))?getPref('device','auto'):'auto';
+ function currentMatches(){try{return report?matchAnalysis(report,getRows()):[]}catch{return []}}
+ function completeCurrent(matches){const ids=new Set(matches.map(({row})=>identity(row)));return !!report?.complete&&eligible().length>0&&eligible().every(r=>ids.has(identity(r)))}
  function render(){
-  const busy=isBusy(),rows=getRows(),eligible=rows.filter(r=>!r.error&&r.decision!=='poor'),kept=eligible.filter(r=>r.decision==='keep').length;
-  $('la-dataset').textContent=eligible.length+' eligible images · '+kept+' Keep preferences · '+(rows.length-eligible.length)+' excluded';
-  $('la-mode-description').textContent=mode.value==='quick'?'Screen all eligible images; confirm only uncertain or flagged results.':'More independent confirmation draws for uncertain images. No fixed removal quota.';
-  $('la-device-description').textContent=device.value==='gpu'?gpu+'; explicit GPU request, no silent fallback.':device.value==='cpu'?'CPU WebAssembly requested.':'Auto will choose a validated backend; actual backend must be reported.';
-  $('la-cache-status').textContent=manifest?(cached?.complete?'Files cached · '+mb(cached.bytes)+' (verified again when loaded)':mb(cached?.bytes??0)+' / '+mb(manifest.bytes)+' cached'):'Estimated one-time download ~250 MB; browser model package not available or not checked.';
+  const busy=isBusy(),rows=getRows(),pool=eligible(),kept=pool.filter(r=>r.decision==='keep').length,uniqueCount=new Set(pool.map(identity)).size;
+  $('la-dataset').textContent=pool.length+' eligible images · '+kept+' Keep preferences · '+(rows.length-pool.length)+' excluded';
+  $('la-mode-description').textContent=mode.value==='quick'?'Lighter grouping and reference training, then confirm uncertain or flagged images.':'More grouping draws, reference training and validation peers. Both modes use Aurora 100M.';
+  $('la-device-description').textContent=device.value==='gpu'?gpu+'; explicit GPU request, no whole-model fallback.':device.value==='cpu'?'CPU WebAssembly requested.':'Try WebGPU, then visibly fall back to CPU if initialization fails.';
+  $('la-cache-status').textContent=manifest?(cached?.complete?'Files cached · '+mb(cached.bytes)+' · verified before execution':mb(cached?.bytes??0)+' / '+mb(manifest.bytes)+' cached'):'Estimated one-time model download ~250 MB. Check for a packaged model.';
   download.disabled=busy||!manifest||!!cached?.complete;remove.disabled=busy||!globalThis.caches;refresh.disabled=busy;stop.disabled=!controller;mode.disabled=device.disabled=importer.disabled=busy;
-  // Fail closed. No production 100M runner has passed browser integration yet.
-  start.disabled=true;start.textContent='Analysis engine not packaged';start.title='100M browser runtime and contribution runner require validation.';
-  diagnostics.textContent='Requested: '+device.value+' · Actual backend: none · '+gpu+' · '+(manifest?'Revision '+manifest.revision:'No verified manifest')+(assetError?' · '+assetError:'')+' · Browser analysis unavailable in this build.';
-  let matches=[];if(report){try{matches=matchAnalysis(report,rows)}catch{report=null}}
+  start.disabled=busy||uniqueCount<10;start.textContent=busy?'Working…':cached?.complete?'Analyze dataset':manifest?'Download & analyze':'Check model & analyze';start.title=uniqueCount<10?'At least ten distinct image/caption pairs required.':'Experimental 100M training assessment.';
+  $('la-empty').textContent=uniqueCount<10?'Import at least ten distinct eligible images. Small groups may remain uncertain.':'Ready to check the model and start an experimental scan.';
+  diagnostics.textContent='Requested: '+device.value+' · Last actual backend: '+(actual?actual.detail:'none')+' · '+gpu+' · '+(manifest?'Revision '+manifest.revision+' · '+(manifest.precision??'precision unspecified'):'No verified manifest')+(actual?.fallback?' · Auto fallback: '+actual.fallback:'')+(assetError?' · '+assetError:'');
+  const matches=currentMatches(),matchedSet=new Set(matches.map(({row})=>identity(row)));
   results.hidden=!report;exporter.disabled=busy||!matches.length;$('la-view').disabled=busy||!matches.length;
-  const sig=JSON.stringify([report?.schema,report?.records?.length,matches.map(({row,r})=>[row.id,row.captionHash,row.decision,r.group,r.status]),group.value,color.value,sort.value,busy]);
+  const sig=JSON.stringify([reportVersion,matches.map(({row,r})=>[row.id,row.captionHash,row.decision,r.group,r.status]),group.value,color.value,sort.value,manual.value,search.value,busy,rows.length]);
   if(sig===signature)return;signature=sig;
   const summary=groupSummary(matches),selected=group.value;group.replaceChildren(new Option('All groups','all'),...summary.map(g=>new Option('Group '+g.group+' · '+g.total,String(g.group))));group.value=[...group.options].some(o=>o.value===selected)?selected:'all';
-  source.textContent=report?'Imported research evidence · '+matches.length+'/'+rows.length+' exact image + caption matches · '+(report.complete?'complete source':'partial source')+' · '+(report.protocol?.model??report.model??'model unspecified'):'';
-  overview.replaceChildren();for(const c of COLORS){const count=matches.filter(x=>x.r.status===c).length,b=el('button',null,'la-stat la-'+c);b.type='button';b.append(el('strong',count),el('span',LABELS[c]));b.disabled=busy;b.onclick=()=>{color.value=c;render()};overview.append(b)}
-  $('la-groups').replaceChildren(...summary.map(g=>{const b=el('button',null,'la-group-card');b.type='button';b.disabled=busy;b.append(el('strong','Group '+g.group+' · '+g.total),el('small',g.green+' positive · '+g.yellow+' uncertain · '+g.red+' review'));b.onclick=()=>{group.value=String(g.group);color.value='all';render()};return b}));
-  const shown=matches.filter(({r})=>(group.value==='all'||String(r.group)===group.value)&&(color.value==='all'||color.value===r.status));
-  shown.sort((a,b)=>sort.value==='path'?a.row.path.localeCompare(b.row.path):sort.value==='positive'?(b.r.mean_vs_sham??0)-(a.r.mean_vs_sham??0): (a.r.mean_vs_sham??0)-(b.r.mean_vs_sham??0));
+  const model=report?.protocol?.model??report?.model??'model unspecified';
+  const stale=report&&(pool.some(r=>!matchedSet.has(identity(r)))||matches.some(({row})=>row.decision==='poor')||matches.some(({row,r})=>typeof r.manual_keep==='boolean'&&r.manual_keep!==(row.decision==='keep')));
+  source.textContent=report?(imported?'Imported research evidence':'Local experimental analysis')+' · '+matches.length+'/'+rows.length+' exact image + caption matches · '+(report.complete?'complete source':'partial source')+' · '+String(model)+(report.backend?' · '+report.backend.toUpperCase():''):'';
+  $('la-stale').hidden=!stale;$('la-stale').textContent='Dataset membership, captions or preferences may have changed. Scores describe the original analysis context. Rerun before relying on them.';
+  $('la-report-details').textContent=report?JSON.stringify({mode:report.mode,backend:report.backend_detail,revision:report.revision,precision:report.precision,wall_ms:report.wall_ms,calls:report.calls,protocol:report.protocol,split_decisions:report.split_decisions},null,2):'';
+  overview.replaceChildren();for(const c of COLORS){const count=matches.filter(x=>x.r.status===c).length,b=el('button',null,'la-stat la-'+c);b.type='button';b.setAttribute('aria-pressed',String(color.value===c));b.append(el('strong',count),el('span',LABELS[c]));b.disabled=busy;b.onclick=()=>{color.value=color.value===c?'all':c;render()};overview.append(b)}
+  $('la-groups').replaceChildren(...summary.map(g=>{const b=el('button',null,'la-group-card');b.type='button';b.disabled=busy;b.setAttribute('aria-pressed',String(group.value===String(g.group)));b.append(el('strong','Group '+g.group+' · '+g.total),el('small',g.green+' positive · '+g.yellow+' uncertain · '+g.red+' review'));const bar=el('div',null,'la-group-bar');bar.setAttribute('aria-hidden','true');for(const c of COLORS){const seg=el('span',null,'la-'+c);seg.style.flexGrow=String(g[c]);bar.append(seg)}b.append(bar);b.onclick=()=>{group.value=group.value===String(g.group)?'all':String(g.group);color.value='all';render()};return b}));
+  const query=search.value.trim().toLowerCase();
+  const shown=matches.filter(({r,row})=>(group.value==='all'||String(r.group)===group.value)&&(color.value==='all'||color.value===r.status)&&(manual.value==='all'||row.decision===manual.value)&&(!query||row.path.toLowerCase().includes(query)));
+  const score=r=>Number.isFinite(r.mean_vs_sham)?r.mean_vs_sham:0;
+  shown.sort((a,b)=>sort.value==='path'?a.row.path.localeCompare(b.row.path):sort.value==='positive'?score(b.r)-score(a.r):COLORS.indexOf(b.r.status)-COLORS.indexOf(a.r.status)||score(a.r)-score(b.r)||a.row.path.localeCompare(b.row.path));
   $('la-showing').textContent=shown.length+' displayed · '+(rows.length-matches.length)+' unscored or changed';
-  gallery.replaceChildren(...shown.map(({row,r})=>{const card=el('article',null,'la-image la-'+r.status),b=el('button',null,'la-preview');b.type='button';b.disabled=busy;b.onclick=()=>inspect(row);if(row.thumb){const im=el('img');im.src=row.thumb;im.alt=row.path;im.loading='lazy';b.append(im)}else b.textContent='Inspect image';const body=el('div',null,'la-image-body');body.append(el('strong',row.path),el('span',LABELS[r.status]+' · Group '+r.group,'la-label'),el('small',reviewExplanation(r)),el('small',row.decision==='keep'?'Keep · protected':row.decision==='poor'?'Removed manually':'Unmarked'));if(Number.isFinite(r.mean_vs_sham))body.append(el('small','Paired contribution '+r.mean_vs_sham.toExponential(3)));card.append(b,body);return card}));
-  if(!shown.length)gallery.append(el('p','No matching images for these filters. Changed captions require fresh analysis.'));
+  const cards=shown.map(({row,r})=>{const card=el('article',null,'la-image la-'+r.status),b=el('button',null,'la-preview');b.type='button';b.disabled=busy;b.setAttribute('aria-label','Inspect '+row.path);b.onclick=()=>inspect(row);if(row.thumb){const im=el('img');im.src=row.thumb;im.alt=row.path;im.loading='lazy';im.decoding='async';b.append(im)}else b.textContent='Inspect image';const body=el('div',null,'la-image-body');
+   body.append(el('strong',row.path),el('span',LABELS[r.status]+' · Group '+r.group,'la-label'),el('small',reviewExplanation(r)),el('small',row.decision==='keep'?'Keep · protected':row.decision==='poor'?'Removed manually':'Unmarked'));
+   if(r.first_status&&r.first_status!==r.status)body.append(el('small','After confirmation: '+LABELS[r.first_status]+' → '+LABELS[r.status]));
+   const details=el('details');details.append(el('summary','Evidence details'));if(r.reason)details.append(el('small',r.reason));if(Number.isFinite(r.mean_vs_sham))details.append(el('small','Paired contribution '+r.mean_vs_sham.toExponential(3)));if(Number.isFinite(r.caption_tokens))details.append(el('small','Original caption: '+r.caption_tokens+' tokens'));if(Number.isFinite(r.retained_tags))details.append(el('small',r.retained_tags+'/'+r.total_tags+' tags retained'));body.append(details);
+   if(decide){const actions=el('div',null,'la-card-actions');for(const [value,label] of [['keep','Keep'],['poor','Remove'],['auto','Skip']]){const a=el('button',label);a.type='button';a.disabled=busy||row.error||row.decision===value||(row.decision==='keep'&&value==='poor');a.onclick=()=>decide(row,value);actions.append(a)}body.append(actions)}
+   card.append(b,body);return card});
+  gallery.replaceChildren(...cards);if(!shown.length)gallery.append(el('p','No matching images for these filters. Clear filters or rerun changed captions.'));
  }
- async function operation(fn){if(isBusy())return;controller=new AbortController();setBusy(true);renderApp();render();try{await fn(controller.signal)}catch(e){assetError=controller.signal.aborted?'Cancelled; verified completed files retained.':String(e.message??e);say(assetError)}finally{controller=null;setBusy(false);renderApp();render()}}
- refresh.onclick=()=>operation(async signal=>{say('Checking model package and GPU availability…');gpu=await probeGPU();manifest=await getManifest(signal);cached=await cacheState(manifest);assetError='';say('Model package checked. Browser execution is not validated.');});
- download.onclick=()=>operation(async signal=>{if(!manifest)throw Error('Check for a verified model package first.');progress.hidden=false;cached=await downloadModel(manifest,{signal,onProgress:(n,total,name)=>{progress.max=total;progress.value=n;say('Downloading '+name+' · '+mb(n)+' / '+mb(total))}});assetError='';say('Model files cached and verified. Execution runtime still pending.');});
- remove.onclick=()=>{if(!confirm('Remove only the cached Aurora 100M model files? Dataset images and review decisions are unchanged.'))return;operation(async()=>{await clearModelCache();cached=null;manifest=null;progress.hidden=true;assetError='';say('Local 100M model cache cleared.')})};
- stop.onclick=()=>controller?.abort();
- importer.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||isBusy())return;const token=++generation;try{if(file.size>50*1024*1024)throw Error('Report exceeds 50 MiB.');const next=JSON.parse(await file.text());if(token!==generation||isBusy())return;const matches=matchAnalysis(next,getRows());if(!matches.length)throw Error('No exact image and caption hash matches.');report=next;signature='';say('Imported '+matches.length+' matching research records. No new analysis performed.');render();renderApp()}catch(e){say(String(e.message??e))}};
- exporter.onclick=()=>{if(report&&!isBusy())save(report,'preflight-analysis-evidence.json').catch(e=>say(e.message))};
+ async function operation(fn){
+  if(isBusy())return;controller=new AbortController();const signal=controller.signal;assetError='';setBusy(true);renderApp();render();
+  try{await fn(signal)}catch(e){assetError=signal.aborted?'Cancelled. Completed model files and previous results were retained.':String(e?.message??e);say(assetError,signal.aborted?'warning':'error')}
+  finally{if(manifest)try{cached=await cacheState(manifest)}catch{}controller=null;setBusy(false);renderApp();render()}
+ }
+ async function check(signal){say('Checking model package…');gpu=await probeGPU();manifest=await getManifest(signal);cached=await cacheState(manifest);render();return manifest}
+ async function prepare(signal){
+  if(!manifest)await check(signal);
+  if(!cached?.complete&&!confirm('Download '+mb(manifest.bytes-(cached?.bytes??0))+' of model files? They will be cached on this device.'))throw Error('Download declined.');
+  progress.hidden=false;analysisProgress.hidden=true;
+  cached=await downloadModel(manifest,{signal,onProgress:(n,total,name)=>{progress.max=total;progress.value=n;$('la-download-label').textContent='Model download · '+mb(n)+' / '+mb(total);say('Verifying / downloading '+name)}});
+  $('la-download-label').textContent='Model files verified · '+mb(cached.bytes);render();
+ }
+ refresh.onclick=()=>operation(async signal=>{await check(signal);say('Package available. The actual backend is checked when analysis starts.','success')});
+ download.onclick=()=>operation(async signal=>{await prepare(signal);say('Model files verified and cached.','success')});
+ start.onclick=()=>operation(async signal=>{
+  const pool=eligible();if(new Set(pool.map(identity)).size<10)throw Error('At least ten distinct image/caption pairs are required.');
+  await prepare(signal);progress.hidden=true;analysisProgress.hidden=false;analysisProgress.removeAttribute('value');$('la-phase').textContent='Initializing model';
+  actual=null;let last=0,lastPhase='';
+  const next=await runLocalWorker({manifest,rows:pool.map(r=>({path:r.path,imageHash:r.imageHash,captionHash:r.captionHash,caption:r.caption,decision:r.decision,file:getFile(r.id)})),mode:mode.value,device:device.value,signal,onBackend:b=>{actual=b;render();say(b.detail+(b.fallback?' · Auto fallback used':''),b.fallback?'warning':'neutral')},onProgress:p=>{
+   const now=performance.now();if(p.phase===lastPhase&&now-last<100&&p.n!==p.total)return;last=now;lastPhase=p.phase;
+   $('la-phase').textContent=p.phase+(Number.isFinite(p.n)?' · '+p.n+'/'+p.total:'');
+   if(Number.isFinite(p.total)&&p.total>0){analysisProgress.max=p.total;analysisProgress.value=p.n??0}else analysisProgress.removeAttribute('value');say(p.detail??p.phase);
+  }});
+  signal.throwIfAborted();matchAnalysis(next,pool);report=next;imported=false;reportVersion++;signature='';analysisProgress.max=1;analysisProgress.value=1;$('la-phase').textContent='Analysis complete';say('Analysis complete. Review the evidence before changing training selections.','success');render();
+ });
+ remove.onclick=()=>{if(!confirm('Remove only cached Aurora 100M model files? Dataset images and review decisions are unchanged.'))return;operation(async()=>{await clearModelCache();cached=null;manifest=null;progress.hidden=true;analysisProgress.hidden=true;actual=null;assetError='';$('la-download-label').textContent='';say('Local 100M model cache cleared.','success')})};
+ stop.onclick=()=>{say('Cancelling…','warning');stop.disabled=true;controller?.abort()};
+ importer.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||isBusy())return;const token=++generation;try{if(file.size>50*1024*1024)throw Error('Report exceeds 50 MiB.');const next=JSON.parse(await file.text());if(token!==generation||isBusy())return;const matches=matchAnalysis(next,getRows());if(!matches.length)throw Error('No exact image and caption hash matches.');report=next;imported=true;reportVersion++;signature='';say('Imported '+matches.length+' matching research records. No new analysis performed.','success');render();renderApp()}catch(e){say(String(e?.message??e),'error')}};
+ exporter.onclick=()=>{if(report&&!isBusy())save({...report,review_exported_utc:new Date().toISOString(),review_decisions:currentMatches().map(({row})=>({image:row.path,sha256:row.imageHash,caption_sha256:row.captionHash,decision:row.decision}))},'preflight-analysis-evidence.json').catch(e=>say(e.message,'error'))};
  $('la-view').onclick=openResults;
- for(const control of [mode,device,group,color,sort])control.onchange=render;
+ $('la-reset-filters').onclick=()=>{group.value=color.value=manual.value='all';search.value='';sort.value='negative';render()};
+ for(const control of [mode,device,group,color,sort,manual])control.onchange=()=>{if(control===mode||control===device)setPref(control===mode?'mode':'device',control.value);render()};
+ search.oninput=render;
  probeGPU().then(v=>{gpu=v;render()});
  render();
- return {render,reset(){generation++;report=null;signature='';render()},get count(){return report?matchAnalysis(report,getRows()).length:0},get finished(){return false}};
+ return {render,reset(){generation++;reportVersion++;report=null;imported=false;signature='';render()},get count(){return currentMatches().length},get finished(){return completeCurrent(currentMatches())}};
 }

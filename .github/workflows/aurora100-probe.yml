@@ -1,5 +1,8 @@
 name: Export Aurora 100M research package
 on:
+  push:
+    branches: ['research/diffusion-training-probe']
+    paths: ['tools/export-aurora100.py', 'tools/check-aurora100.mjs', '.github/workflows/aurora100-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
