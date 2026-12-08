@@ -24,3 +24,25 @@ Commands:
     python tools/research/evaluate_frozen_influence.py pilot.json.stats.pt scored.json --mode corruption
 
 For cohort mode omit --dataset, include individual archive paths in each input row, pass --mode cohort. The collector emits only local caches; do not publish them. Cross-dataset membership is a proxy for intended compatibility, not a verified style/identity or LoRA outcome. Still required: independent replication on genuinely curated character/style/object datasets with rare valid diversity; caption controls; no-reference spatial features; browser WASM/WebGPU parity and real Fizgig causal tests. Do not enable the frozen pipeline for users until those gates are met.
+
+
+## Experiment 13E: cross-cohort compatibility proxy (native CPU)
+
+Two prior art datasets, 20 source images each, random sample within each dataset (selection seeds 13055 and 13056), 10 development and 10 confirmation per cohort. All 40 byte hashes unique; minimum 63-bit center-crop pHash Hamming distance across splits 18. Original dataset triggers removed before common-frequency tag prioritization and exact tokenization. This is not a curated character/style-conflict benchmark: captions, visual subject distributions and quality may differ by cohort. Four disjoint banks, t=.5/.7, 320 sample evaluations in 299.74 s, zero optimizer updates. For each target and contamination fraction, 30 repeated 10-image mixtures per split (not independent source images); original-source labels used by evaluator/oracle only. Thresholds at valid development score tenth percentile in 20% mixtures. Both targets at 20%:
+
+| Score | A AUROC | A recall | A FPR | B AUROC | B recall | B FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Robust cosine | .9894 | 1 | .1208 | .9986 | 1 | .0875 |
+| Robust gain .001 | .9910 | 1 | .1208 | .9984 | 1 | .1125 |
+| Oracle cosine | .986 | 1 | .121 | .996 | .967 | .033 |
+| Leave-one-out cosine | .975 | .967 | .121 | .908 | .800 | .025 |
+| Local cosine | .986 | .983 | .113 | .854 | .683 | .046 |
+
+One direction misses the <=10% FPR gate with cosine; both miss with exact gain. Robust cosine confirmation AUROC at contamination fractions .1/.2/.4/.5: A .9975/.9894/.9533/.7634; B 1/.9986/.7488/.2301. FPR rises to .5733/.7933 at 50%; no reliable inference of intent at parity. Bank agreement at 20%: A .8074, B .6165; latter misses .80 target. Raw loss achieves AUROC 1 in direction A and 0 in direction B, showing a cohort-level confound and why it is not a general suitability score.
+
+Competing-reference experiment: compare mean candidate influence against development anchors for each cohort, excluding self. With disjoint 20 confirmation images, signed cosine margin at zero assigned 20/20 correctly, AUROC 1; using tenth-percentile dev thresholds instead gave 100% recall and 20% FPR per cohort. Explicit anchor labels make this a guided test, not an unsupervised detector. Cross-bank margin Spearman .883. Retest using committed shared math matched the standalone evaluator exactly. Run:
+    python tools/research/evaluate_competing_refs.py pilot.json.stats.pt anchors.json
+
+Simple cosine also matched exact gain on all 45 previous Experiment 13B exhaustive corruption mixtures (90/90 defective appearances, 0/360 valid appearances flagged). Exact quadratic gain does not demonstrate added value here; keep it as research control and consider cosine-only first-pass screening. A genuine high-quality incompatible-image benchmark still needs curated target/foreign examples, matched conditioning (including shared prompt), rare-but-valid diversity, independent datasets and actual training outcomes. No automatic exclusion.
+
+All three synthetic math/reference regression tests passed locally against the committed blob contents. The cohort run used the standalone collector/evaluator; the unified collector has not been independently rerun end-to-end. No source images, individual captions, token IDs or model weights published.
