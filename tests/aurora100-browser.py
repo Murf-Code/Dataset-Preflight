@@ -36,6 +36,14 @@ try:
         assert not page.locator("#probe-start").is_visible()
         assert page.locator("#la-start").is_disabled()
         page.locator("#la-device").select_option("cpu")
+        page.locator("#la-method").select_option("influence")
+        assert page.locator("#la-conditioning").is_visible()
+        assert "8 frozen evaluations" in page.locator("#la-mode-description").inner_text()
+        page.locator("#la-mode").select_option("deep")
+        assert "16 frozen evaluations" in page.locator("#la-mode-description").inner_text()
+        page.locator("#la-mode").select_option("quick")
+        page.locator("#la-method").select_option("training")
+        assert not page.locator("#la-conditioning").is_visible()
         assert page.locator("#la-test-device").count()==0
         # Exercise the real internal device diagnostic without adding a public action.
         page.locator("#la-refresh").click()
@@ -53,11 +61,33 @@ try:
         assert result["backend"]=="cpu" and "passed reference check" in result["backend_detail"],result
         assert result["self_test"]["relative_rms"] and all(v<=.01 for v in result["self_test"]["relative_rms"].values())
         assert isinstance(result["adapter_after"],(float,int))
+        assert {"block12","gradient","null_velocity","null_features","null_block12"} <= set(result["self_test"]["relative_rms"])
         print("Real browser CPU device test:",result,flush=True)
         requests=[];page.on("request",lambda r:requests.append(r.url))
         again=page.evaluate(run_device)
         assert again["backend"]=="cpu"
         assert not any("aurora100-probe/" in u and ".onnx" in u for u in requests),requests
+        # Full real WASM frozen worker run, local synthetic inputs, no external data.
+        frozen=page.evaluate("""async () => {
+          const {getManifest}=await import('/src/local-analysis-assets.js');
+          const {runLocalWorker}=await import('/src/aurora100-runner.js');
+          const signal=new AbortController().signal,rows=[];
+          const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+          const digest=async b=>hex(await crypto.subtle.digest('SHA-256',b));
+          for(let i=0;i<10;i++){
+            const c=new OffscreenCanvas(256,256),g=c.getContext('2d');
+            g.fillStyle='rgb('+20*i+',100,140)';g.fillRect(0,0,256,256);
+            g.fillStyle='#ffffff';g.fillRect(20+i*5,25,60,80);
+            const file=await c.convertToBlob({type:'image/png'}),caption='geometric pattern';
+            rows.push({path:'synthetic-'+i+'.png',imageHash:await digest(await file.arrayBuffer()),captionHash:await digest(new TextEncoder().encode(caption)),caption,decision:i===0?'keep':'auto',file});
+          }
+          return runLocalWorker({manifest:await getManifest(signal),rows,device:'cpu',mode:'quick',task:'frozen-influence',conditioning:'null',signal});
+        }""")
+        assert frozen["complete"] and frozen["method"]=="frozen-influence-v1" and len(frozen["records"])==10
+        assert frozen["calls"]=={"encode":10,"text":0,"denoiser":80,"optimizer":0},frozen["calls"]
+        assert all(r["sha256"] not in bank for r in frozen["records"] for bank in r["reference_images"])
+        assert frozen["records"][0]["manual_keep"]
+        print("PASS: real WASM frozen influence worker; 80 denoiser calls, zero updates",flush=True)
         report={"schema":"preflight-local-analysis-v1","complete":True,"model":"synthetic UI fixture","records":records}
         page.locator("#la-import").set_input_files({"name":"evidence.json","mimeType":"application/json","buffer":json.dumps(report).encode()})
         page.wait_for_function("!document.querySelector('#la-view').disabled")
