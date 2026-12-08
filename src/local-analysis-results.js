@@ -1,6 +1,32 @@
 import {AUTO_INFLUENCE_METHOD} from './aurora100-adaptive-review.js';
 export const COLORS=['green','yellow','red'];
 export const LABELS={green:'Positive evidence',yellow:'Uncertain',red:'Priority review'};
+export const ADAPTIVE_COLORS=['green','yellow','orange','red'];
+
+export function reviewStatus(record, method) {
+ // Keep the exported worker verdict intact. Old adaptive evidence can be
+ // displayed in four advisory tiers without a new model run.
+ return method===AUTO_INFLUENCE_METHOD&&record.status==='yellow'&&record.evidence==='repeated-low'
+  ?'orange':record.status;
+}
+
+function relativeBanks(scores,medians){
+ if(!Array.isArray(scores)||scores.length!==2||!scores.every(Number.isFinite)||
+    !Array.isArray(medians)||medians.length!==2||!medians.every(v=>Number.isFinite(v)&&v>0))return null;
+ return scores.map((score,i)=>score/medians[i]);
+}
+
+export function relativeCompatibility(record,summary){
+ const initial=relativeBanks(record.bank_scores,summary?.caption_medians);
+ const visual=relativeBanks(record.visual_bank_scores,summary?.visual_medians);
+ const peers=relativeBanks(record.peer_scores,summary?.caption_medians);
+ return {initial,visual,peers,pairedInitial:initial?Math.max(...initial):null};
+}
+
+export function weakestCompatibilityFirst(a,b){
+ return (a??Infinity)-(b??Infinity)||0;
+}
+
 const HASH=/^[a-f0-9]{64}$/;
 const key=(a,b)=>a+'\0'+b;
 export function matchAnalysis(report,rows){

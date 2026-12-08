@@ -54,3 +54,16 @@ test('automatic scan runs targeted null inference and protects kept images witho
  assert.equal(rows[19].decision,'keep');
  assert.ok(seen.filter(c=>c.i===18&&c.visual).every(c=>seen.some(d=>d.i===c.i&&!d.visual&&d.seed===c.seed)));
 });
+
+test('a coherent minority can score poorly globally and strongly against its own peers',()=>{
+ const hashes=Array.from({length:16},(_,i)=>String(i));
+ const samples=hashes.map((_,i)=>({
+  feature:unit(i<12?[1,0]:[0,1]),
+  gradient:unit(i<12?[1,0]:[0,1]),
+  loss:1
+ }));
+ const result=scoreBank(samples,samples,hashes,()=>{},undefined,true);
+ assert.equal(result[12].score,0);
+ assert.equal(result[12].peerScore,1);
+ assert.deepEqual(result[12].peers,[13,14,15]);
+});

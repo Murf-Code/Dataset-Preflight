@@ -128,3 +128,65 @@ The caption report sends 77/407 images to visual confirmation and covers all 25 
 2. Test whether outcomes depend on the small reference panel. Repeat with three independently selected panels and report per-image stability. Compare with matched labeled references for mixed datasets. Automatic references cannot settle which cohort was intended without additional evidence. Stress test near-duplicates separately because exact-byte deduplication does not protect against repeated source families.
 3. In Fizgig, freeze the score and compare full dataset, score-selected removal, several matched random-removal draws, Fizgig-loss-selected removal from a separate run, and full-dataset adaptive weighting. Start at the verified shortlist size (19/407, about 5%) with three paired training seeds. Match optimizer updates, schedule, initialization, and held-out prompt and generation seeds. Balance random groups for subject/folder exposure, account for the retained-images exposure increase, and run a fixed-exposure sensitivity check. Track historical per-image residual and convergence as secondary diagnostics. Use blinded held-out generation preferences, fidelity, diversity, rare coverage, and copying as outcomes. Repeat on new datasets and at 10/15/20% only after a positive pilot. No Fizgig code change is needed to run these controls with existing datasets, saved loss logs and training controls.
 4. Require improvement against matched random and the strongest cheap baseline with a paired interval excluding zero and no material loss of rare coverage before calling the score predictive. If targeted confirmation fails the full-scan agreement or runtime gate, retain a caption-only screen with explicit abstention and use full null scans in research. If neither policy improves real LoRA outcomes, revisit the reference objective before introducing more model compute.
+
+## Experiment 15 — Audit of the 913-image Start Scan
+
+### Results from the saved browser export
+
+Replay with `python tools/research/audit_adaptive_evidence.py SCAN.json [13B.zip 13E.zip 13G.zip]`. The optional archives contain previously measured native experiments, not new browser runs. No dataset rows or images are versioned here.
+
+- 913 unique hashes, 913 text encodes, 8,032 denoiser calls, zero optimizer updates, 1,312,932 ms, WebGPU with no whole-session fallback. Nine recorded numerical checks passed, with maximum relative RMS 0.00001046. The export does not identify individual GPU operators.
+- Caption-bank Spearman .734054 across the dataset. Visual-bank Spearman .294478 within the 112 screened images only. Range restriction means those two correlations cannot be compared as if both covered the entire dataset. Caption versus visual within that same screened set was .374398 when ranked by the larger (more favorable) median-normalized bank score.
+- Raw classifications are 801 green, 112 yellow and zero red. Yellow includes 83 mixed, 14 with stronger peer compatibility, and 15 repeatedly weak. At least one score was negative for one caption comparison and seven visual comparisons, counting images in each condition. No image had both banks negative within either condition.
+- Of 48 extra visual draws, 18 were below half their control median. Three images newly met the repeated-low rule, raising it from 12 to 15. The cost was 96 calls. The additional draw shares its reference with the original visual bank and is triggered by disagreement. This measures changes in the existing rule, with neither independent replication of the reference nor a measured gain in decision accuracy.
+- Per-image caption references contained 684 images in each bank, with 97.66% minimum membership overlap. 669 images appeared in at least half of the reference sets in both banks and 212 never appeared in either. Six of the 15 repeatedly weak images entered at least one caption reference. The 24-image visual reference panel included one of the 112 screened images. The 24 calibration controls included two. Leave-one-hash-out excludes a target from its own reference. It permits related source images and says little about the suitability of a reference for someone else's image.
+
+Threshold sensitivity, using the original 112 screened images wherever visual confirmation is needed. The two-condition columns exclude the peer override and use the stored redraw only where it can resolve a bank. Replaying a larger threshold cannot fill missing visual measurements or simulate redraws triggered under a different policy.
+
+| Median fraction | Weak in both caption banks | Weak in both conditions before redraw | Weak in both conditions with redraw | Caption-weak without visual data |
+| --- | ---: | ---: | ---: | ---: |
+| .35 | 4 | 2 | 2 | 0 |
+| .40 | 6 | 3 | 3 | 0 |
+| .50 | 25 | 12 | 15 | 0 |
+| .55 | 39 | 18 | 22 | 0 |
+| .60 | 54 | 27 | 31 | 2 |
+| .70 | 97 | 44 | 47 | 27 |
+
+Two-bank caption cutoffs at median minus 1.5, 2, 2.5 and 3 scaled MAD select 31, 4, 2 and 0, respectively. The two legacy Tukey lower fences select zero jointly. These are descriptive comparisons. A false-positive or detection rate for the 913 photos requires verified labels or controlled interventions. A MAD cutoff also depends on the residual distribution and can fail when the dataset is broadly contaminated. The sampled visual control score distributions were absent from the export, so visual MAD, control bootstrap intervals and alternative reference centers cannot be reconstructed.
+
+### Controlled comparisons
+
+Replayed the archived 13B test split using a fixed half-median cutoff in two banks in one condition. This is separate from the browser's two-condition classifier. At 20% contamination, robust references surfaced 8/8 extreme blur and 16/16 noise appearances with 0/88 original and 0/8 benign brightness flags. Requiring negative cosine in both banks surfaced 0/24 defects. At 40% contamination the same ratio caught 19/23 blur and 1/25 noise. At 50% it caught 25/28 blur and 0/32 noise, with 5/52 originals flagged. These are repeated appearances within mixtures built from 10 held-out source families, not hundreds of independent images.
+
+In 13E (foreign cohort as a proxy for incompatible style) the robust paired half-median rule at 20% caught 53/60 and 37/60 foreign appearances, with 4/240 and 0/240 valid flags, depending on the target cohort. At 50% it caught 2/150 in each cohort direction. Local references at 20% caught 44/60 and 10/60. Their local-cohort agreement can conceal a coherent incompatible cluster. In 13G, the archived robust cutoff rejected 0/36 legitimate minority appearances but caught only 28/36 foreign appearances. The two target directions had recall 61.1% and 94.4%. These cohorts proxy style compatibility and do not establish LoRA harm.
+
+The broad reference favors representational centrality. Gradient magnitude can also change the center because reference gradients are summed before normalization. Consistent reference membership and high similarity among local peers may indicate a coherent cohort, including a cohort of similar defects. They do not establish representativeness, cleanliness or user intent. The four-vector cohort regression explicitly demonstrates zero global and perfect local compatibility on a minority cluster. There is no label in that geometry that identifies the cohort as harmful or useful.
+
+### Changes supported by this evidence
+
+Use four advisory tiers in Results. Existing `repeated-low` evidence displays as **Consistently weak** (orange). Old and new adaptive exports keep the raw status and numeric evidence so their protocol and existing consumers remain stable. Reimporting the 913-image report yields 801 green, 97 yellow, 15 orange and zero red, without rerunning the model. The weakest-first view compares the larger of the two initial scores as a fraction of its own bank median. An image therefore ranks as weak only to the extent the more favorable bank supports that reading. Missing/invalid values sort last. Separate initial, visual and peer ratios, bank values, the optional redraw, reference overlap and the classifier's reason remain visible. Sorting does not impute missing visual scores or combine incomparable cohort medians into a probability. The priority/red rule, Keep protection and sampling budget were preserved.
+
+### Next gate
+
+1. Reimport the existing report first, inspect the 15 orange images and a blind sample of matched green, mixed and peer-explained images, and annotate useful rare styles separately from actual defects. Freeze that shortlist before model tests. Inspect the three redraw promotions separately.
+2. On a smaller labeled scan, compare the existing robust reference with a leave-source-cluster-out reference, a group-balanced center, and a gradient-length-normalized center. Use each on the same candidate gradients with near-duplicate families kept together. Include disjoint 24/48/96 reference and control panels where available, log the individual control scores, and measure shortlist agreement and uncertainty across independent panels. A numerically stable majority is insufficient when labeled clean and contaminated groups exchange places. Use abstention where panel choice changes the recommendation. No new default panel or threshold until held-out clean/minority false flags and known-defect recall are measured.
+3. For Fizgig, create a run-specific manifest linking exact image and caption SHA-256, training item key, repeat/group, original holdout membership and preprocessing version. Current per-image logs record keys/timestep/loss but do not authenticate image bytes. The 913-image and prior 281-image evidence sets have zero shared image hashes, so the older logs cannot validate this scan. Freeze the 15-item orange list for a first paired Krea 2 pilot. Compare full data, multiple 15-image random removals matched on group/aspect coverage, orange removal, and adaptive weighting. Use identical initialization, optimizer-update budget, held-out groups/prompts and generation seeds, with at least three paired training seeds. Separately measure timestep-adjusted residual, stuck persistence and learning slope. Keep blinded generation fidelity, novelty/copying and rare-coverage as primary outcomes. Widen the removal fraction only after an observed quality benefit.
+
+### Additional native image controls
+
+`python tools/research/audit_adaptive_controls.py MODEL_DIR OUTPUT.json` ran 328 denoiser evaluations on the same hash-verified v2 Aurora graphs, using ONNX Runtime CPU, eight clean procedural anchors and three independent procedural image families. Each family used the same noise and original caption across pixel variants. The mismatch kept pixels fixed and changed only the caption. Each image had two independent caption-conditioned candidate/reference pairs at .5 and .7. These high-contrast geometric scenes are a controlled smoke test, not a representative photographic or art benchmark. Scores were compared with the corresponding unmodified image in each bank. These results do not validate the browser classification or any new thresholds.
+
+| Variant | Median paired cosine change, averaged over banks | Lower in both banks |
+| --- | ---: | ---: |
+| Moderate blur | −.23914 | 3/3 |
+| Severe blur | −.36277 | 3/3 |
+| Added noise | −.65050 | 3/3 |
+| JPEG compression, quality 4 | −.59581 | 3/3 |
+| Shuffled regions | −.16981 | 3/3 |
+| Mismatched caption | −.01718 | 3/3 |
+| Intrusive overlay | −.64434 | 3/3 |
+| Low-detail variant | −.03409 | 2/3 |
+| Mild brightness increase | −.01444 | 3/3 |
+| Mild contrast increase | −.00632 | 3/3 |
+
+The mismatch effect was similar in size to the benign brightness change, and benign changes also lowered scores in both banks. Reproducible direction alone therefore cannot distinguish a defect from a benign variation. The compact browser visual panel, valid unusual subjects, moderate real-world compression and actual LoRA outcomes still need independent validation.
