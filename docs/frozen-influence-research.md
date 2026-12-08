@@ -215,3 +215,16 @@ at 72.5%, compared with 44 at 70%. Respectively 35 and 27 caption-qualified
 images have no stored visual scores. This is a sensitivity check on the same
 dataset. The new cutoff is an exploratory review setting and has no measured
 false-positive rate for the joint four-bank rule.
+
+
+### 77% relative cutoff preview
+
+Offline replay of the saved 913-image report at a 77% cutoff produced 61 red
+manual-review candidates, compared with 54 at 72.5%. Confirmation routing rose
+from 147 to 175; respectively 35 and 63 routed images lack cached visual
+measurements and require fresh confirmation in a new scan. Before confirmation,
+the replay classified the remaining cases as 5 orange, 51 yellow and 738 green,
+with 58 abstentions pending visual measurements (5 of those were already
+explained by compatible local peers). The 77% setting has not been independently
+validated for false-positive rates. Green is not evidence of training suitability,
+and red is a compatibility review priority rather than proof of training harm.
