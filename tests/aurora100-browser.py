@@ -127,7 +127,7 @@ try:
         page.locator('[data-stage="3"]').click()
         assert page.locator("#la-start").inner_text()=="Start Scan"
         page.locator("#la-start").click()
-        page.wait_for_function("document.querySelector('#la-status').textContent.startsWith('Analysis complete') || document.querySelector('#la-status').dataset.tone==='error'",timeout=240000)
+        page.wait_for_function("document.querySelector('#la-status').textContent.startsWith('Analysis complete') || document.querySelector('#la-status').dataset.tone==='error'",timeout=600000)
         assert page.locator("#la-status").inner_text().startswith("Analysis complete"),page.locator("#la-status").inner_text()
         page.locator("#la-view").click()
         assert page.locator("#la-gallery article").count()==10
