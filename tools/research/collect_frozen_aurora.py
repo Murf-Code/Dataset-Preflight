@@ -1,8 +1,9 @@
-"""Experiments 13A/B and 13E. Native CPU collection only.
+"""Experiments 13A/B, 13E and 13G. Native CPU collection only.
 Model code executes from trusted, user-supplied archives. Never use unknown ZIPs.
 Input JSON rows: archive (path), image (archive member), ids (exact BOS...EOS
 token IDs, max 192), split (dev/test), optional cohort. For corruption mode,
 one archive may instead be specified with --dataset and images by basename.
+Matched mode instead requires subject, cohort, split and pair identifiers, not caption IDs.
 No images, captions, weights or per-image results are tracked in Git.
 """
 import argparse,os,io,json,time,zipfile,torch,numpy as np,torch.nn.functional as F
@@ -62,10 +63,15 @@ def run(args):
  text=get_model(A,'Aurora100M/','text_encoder','modeling_auroraimg2_text.py','AuroraTextEncoder')
  model=get_model(args.transformer,'','transformer','modeling_auroraimg2.py','AuroraTransformer2DModel')
  encode=encoder(A);quantized_restore(model);quantized_restore(text)
- corruption=args.mode=='corruption'
- seeds=[130001,230003,330007,430009] if corruption else [140001,240003,340007,440009]
+ corruption=args.mode=='corruption';matched=args.mode=='matched'
+ seeds=[130001,230003,330007,430009] if corruption else [153001,253003,353007,453009] if matched else [140001,240003,340007,440009]
  ts=[.3,.5,.7] if corruption else [.5,.7]
  spec=json.load(open(args.spec));cache=[];block=[];records=[];calls=0;archives={};checks=[];sources=[]
+ if matched:
+  pairids={k:j for j,k in enumerate(dict.fromkeys(r['pair'] for r in spec))}
+  for key in pairids:
+   rr=[r for r in spec if r['pair']==key]
+   if len(rr)!=2 or {r['cohort'] for r in rr}!={0,1} or len({(r['subject'],r['split']) for r in rr})!=1:raise ValueError('Invalid matched pair '+key)
  if corruption and len(spec)!=20:raise ValueError("Original Experiment 13B uses 20 sources")
  model.out_linear.register_forward_pre_hook(lambda m,a:cache.append(a[0].detach().float().clone()))
  model.blocks[11].register_forward_hook(lambda m,a,o:block.append(o.detach().float().clone()))
@@ -86,17 +92,17 @@ def run(args):
     nr=np.random.default_rng(71000+i);noise=Image.fromarray(nr.integers(0,256,(256,256,3),dtype=np.uint8)).resize(im.size,Image.Resampling.NEAREST);bad=Image.blend(im,noise,.9)
    variants[kind]=bad
    if i%5==0:variants['brightness']=ImageEnhance.Brightness(im).enhance(1.12)
-  split=row.get('split','dev' if i<10 else 'test');tok=row['ids']
-  if len(tok)>192 or tok[0]!=2 or tok[-1]!=3:raise ValueError("Invalid caption IDs")
+  split=row.get('split','dev' if i<10 else 'test');tok=row.get('ids',[])
+  if not matched and (len(tok)>192 or len(tok)<2 or tok[0]!=2 or tok[-1]!=3):raise ValueError("Invalid caption IDs")
   sources.append({'index':i,'split':split,'corruption':kind if corruption else None})
   with torch.inference_mode():
-   ctx,mask=text(torch.tensor([tok+[0]*(192-len(tok))]))
+   ctx,mask=(text.null_prompt[None].detach().float(),torch.ones((1,192),dtype=torch.bool)) if matched else text(torch.tensor([tok+[0]*(192-len(tok))]))
    for variant,im2 in variants.items():
-    lat=encode(im2);r={'family':i,'variant':variant,'split':split,'cohort':row.get('cohort'),'banks':[]}
+    lat=encode(im2);r={'family':i,'variant':variant,'split':split,'cohort':row.get('cohort'),'subject':row.get('subject'),'pair':row.get('pair'),'banks':[]}
     for b,base in enumerate(seeds):
      gg=[];qq=[];ff=[];loss=[];spatial=[]
      for ti,t in enumerate(ts):
-      noise=torch.randn(lat.shape,generator=torch.Generator().manual_seed(base+i*1009+ti*19));x=(1-t)*lat+t*noise;target=noise-lat;y=model(x,torch.tensor([t]),ctx,mask).sample.float();h=cache.pop()[0].double();f=block.pop()[0].double();e=(y-target).reshape(128,256).T.contiguous().double();calls+=1
+      noise=torch.randn(lat.shape,generator=torch.Generator().manual_seed(base+(pairids[row['pair']] if matched else i)*1009+ti*19));x=(1-t)*lat+t*noise;target=noise-lat;y=model(x,torch.tensor([t]),ctx,mask).sample.float();h=cache.pop()[0].double();f=block.pop()[0].double();e=(y-target).reshape(128,256).T.contiguous().double();calls+=1
       g,q=stats(e,h);gg.append(g);qq.append(q);ff.append(F.normalize(f.mean(0),dim=0));loss.append(float(e.square().mean()));f=F.normalize(f,dim=-1).reshape(16,16,-1);spatial.append(float(((f[1:]*f[:-1]).sum(-1).mean()+(f[:,1:]*f[:,:-1]).sum(-1).mean())/2))
       if i==0 and variant=='original' and ti==0 and corruption:
        d=-.001*g/g.norm();stable=gain(e,h,d);compressed=compressed_gain(g,q,d);old=model.out_linear.weight.detach().clone()
@@ -114,4 +120,4 @@ def run(args):
  for archive in archives.values():archive.close()
  json.dump({'complete':True,'mode':args.mode,'calls':calls,'wall_s':time.perf_counter()-start,'timesteps':ts,'seeds':seeds,'sources':sources,'checks':checks},open(args.output,'w'),indent=2)
 if __name__=='__main__':
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--model',required=True);p.add_argument('--transformer',required=True);p.add_argument('--dataset');p.add_argument('--spec',required=True);p.add_argument('--output',required=True);p.add_argument('--threads',type=int,default=4);p.add_argument('--mode',choices=['corruption','cohort'],required=True);run(p.parse_args())
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--model',required=True);p.add_argument('--transformer',required=True);p.add_argument('--dataset');p.add_argument('--spec',required=True);p.add_argument('--output',required=True);p.add_argument('--threads',type=int,default=4);p.add_argument('--mode',choices=['corruption','cohort','matched'],required=True);run(p.parse_args())
