@@ -1,6 +1,7 @@
 import {connectAurora100} from './aurora100-runtime.js';
 import {head,train,lossGradient} from './aurora100-head.js';
 import {analyze100} from './aurora100-analysis.js';
+import {analyzeLoss100} from './aurora100-loss-watch.js';
 let active=false;
 self.onmessage=async e=>{
  if(active||e.data?.type!=='run')return;active=true;const {manifest,rows,device,mode,task}=e.data,signal=new AbortController().signal;
@@ -16,7 +17,8 @@ self.onmessage=async e=>{
    if(!Number.isFinite(before)||!Number.isFinite(after))throw Error('Adapter smoke test failed');
    send({type:'complete',report:{backend:engine.backend,backend_detail:engine.backend_detail,fallback:engine.fallback??null,self_test:engine.selfTest,adapter_before:before,adapter_after:after}});return;
   }
-  const report=await analyze100({rows,engine,mode,signal,progress:p=>send({type:'progress',...p})});
+  const analyze=task==='contribution-research'?analyze100:analyzeLoss100;
+  const report=await analyze({rows,engine,mode,signal,progress:p=>send({type:'progress',...p})});
   report.revision=manifest.revision;report.precision=manifest.precision;send({type:'complete',report});
  }catch(error){send({type:'error',message:String(error?.message??error)})}
  finally{await engine?.close().catch(()=>{});active=false}
