@@ -2,6 +2,7 @@
 import {readModelFile,probeGPU} from './local-analysis-assets.js';
 import {gaussian} from './probe-math.js';
 import {loadVisionLibrary} from './local-vision.js';
+import {loadProbeRuntime} from './runtime-cache.js';
 export const CONTRACT='aurora100-flow-head-v1';
 export function normalizedTags(c){
  return [...new Set(String(c??'').replace(/<comma>/gi,',').split(',').map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean))];
@@ -31,13 +32,12 @@ export function verifySignature(data,fixture,name){
 }
 export async function connectAurora100(manifest,device,status,signal){
  if(manifest.graph_contract!==CONTRACT||!manifest.parity_relative_rms||!manifest.self_test)throw Error('100M package has no compatible graph parity contract.');
- const {lib}=await loadVisionLibrary();
+ const {lib}=await loadVisionLibrary({tokenizerOnly:true,signal,status});
  const tokenizer=new lib.PreTrainedTokenizer(JSON.parse(new TextDecoder().decode(await readModelFile(manifest,'tokenizer.json'))),{model_max_length:192});
  const tokenize=s=>Array.from(tokenizer.encode(s.trim()?' '+s.trim().replace(/\s+/g,' '):'',{add_special_tokens:false}));
  const requested=device==='auto'?(await probeGPU()).startsWith('adapter available')?'gpu':'cpu':device;
  async function open(backend){
-  const ort=backend==='gpu'?await import('./probe-runtime/ort.webgpu.min.mjs'):await import('./probe-runtime/ort.wasm.min.mjs');
-  ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths=new URL('./probe-runtime/',import.meta.url).href;
+  const ort=await loadProbeRuntime(backend,{signal,status});
   const T=(type,data,dims)=>new ort.Tensor(type,data,dims),sessions=[];
   try{
    for(const name of ['encoder','text','velocity']){

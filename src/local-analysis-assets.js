@@ -1,3 +1,4 @@
+import {clearRuntimeCache} from './runtime-cache.js';
 // Verified, revision-scoped local model storage. No dataset content is fetched or uploaded.
 export const MODEL='AuroraAI-Research/AuroraIMG2-100M';
 export const ROOT=new URL('./aurora100-probe/',import.meta.url);
@@ -36,5 +37,5 @@ export async function downloadModel(m,{signal,onProgress=()=>{}}={}){
  if(offset!==f.bytes)throw Error('Incomplete download: '+f.name);await verify(buffer.buffer,f);signal?.throwIfAborted();await c.put(key,new Response(buffer));done+=f.bytes;onProgress(done,m.bytes,f.name);
  }return cacheState(m)
 }
-export async function clearModelCache(){if(!globalThis.caches)throw Error('Cache unavailable.');await caches.delete(CACHE)}
+export async function clearModelCache(){if(!globalThis.caches)throw Error('Cache unavailable.');await caches.delete(CACHE);await clearRuntimeCache()}
 export async function probeGPU(gpu=globalThis.navigator?.gpu){try{return gpu&&await gpu.requestAdapter()?'adapter available; model execution unverified':'WebGPU adapter unavailable'}catch{return 'WebGPU adapter unavailable'}}

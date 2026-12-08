@@ -1,5 +1,6 @@
 import {cleanCaption,flowSample} from './probe-math.js';
 import {loadVisionLibrary} from './local-vision.js';
+import {loadProbeRuntime} from './runtime-cache.js';
 export const MODEL='AuroraAI-Research/AuroraIMG-6M',REV='3d66743c3139d034b832a670d067221f5d544bbb';
 const assets=new URL('./aurora-probe/',import.meta.url);
 async function fetchAsset(name){const r=await fetch(new URL(name,assets),{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Probe assets not prepared: '+name+' (HTTP '+r.status+'). See branch setup instructions.');return r.arrayBuffer()}
@@ -7,7 +8,7 @@ async function checked(name,m){const b=await fetchAsset(name),hash=Array.from(ne
 export async function connectProbe(status,signal){
  const manifest=JSON.parse(new TextDecoder().decode(await fetchAsset('manifest.json')));if(manifest.schema!=='aurora-probe-assets-v1'||manifest.model!==MODEL||manifest.revision!==REV||!manifest.files||!manifest.onnx_parity_max_abs)throw Error('Unexpected model manifest');
  const sessions=[];try{
- status('Loading tokenizer and browser runtime');const {lib}=await loadVisionLibrary(),ort=await import('./probe-runtime/ort.wasm.min.mjs');ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths=new URL('./probe-runtime/',import.meta.url).href;
+ status('Loading tokenizer and browser runtime');const {lib}=await loadVisionLibrary({tokenizerOnly:true,signal,status}),ort=await loadProbeRuntime('cpu',{signal,status});
  const tokenizer=new lib.PreTrainedTokenizer(JSON.parse(new TextDecoder().decode(await checked('tokenizer.json',manifest))),{model_max_length:64});
  const rawIds=s=>tokenizer.encode(cleanCaption(s),{add_special_tokens:false}).slice(0,62);
  for(const x of manifest.tokenizer_examples){if(JSON.stringify(rawIds(x.text))!==JSON.stringify(x.ids))throw Error('Browser tokenizer disagrees with reference: '+x.text)}

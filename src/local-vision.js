@@ -1,3 +1,4 @@
+import {runtimeBlobURL,runtimeWasmPaths} from './runtime-cache.js';
 // Independent local model adapters. Only pinned static model assets are downloaded; image/text inputs stay in memory.
 export const VISION_MODELS=Object.freeze({
  clip:{id:'Xenova/clip-vit-base-patch32',revision:'6ef1ebc8b0766a7a8d11b146462c99cdf74dd22d',dtype:'q8',license:'MIT',estimated_weight_mb:154},
@@ -5,7 +6,20 @@ export const VISION_MODELS=Object.freeze({
 });
 export const RUNTIME_VERSION='3.8.1';
 let library;
-export async function loadVisionLibrary(){if(library)return library;const lib=await import('./vision-runtime/transformers.min.js');if(lib.env.version!==RUNTIME_VERSION)throw Error('Unexpected Transformers.js runtime version');lib.env.allowLocalModels=false;lib.env.allowRemoteModels=true;lib.env.remoteHost='https://huggingface.co/';lib.env.useFS=false;lib.env.useFSCache=false;lib.env.useBrowserCache=false;let cache='unavailable';try{await caches.open('transformers-cache');lib.env.useBrowserCache=true;cache='available'}catch{}const wasm=lib.env.backends.onnx.wasm;if(!wasm)throw Error('ONNX WebAssembly backend unavailable');wasm.numThreads=1;wasm.proxy=false;wasm.wasmPaths=new URL('./vision-runtime/',import.meta.url).href;library={lib,cache};return library}
+export async function loadVisionLibrary({tokenizerOnly=false,signal,status}={}){
+ if(!library){
+  const lib=await import(await runtimeBlobURL('vision-runtime','transformers.min.js',{signal,status}));
+  if(lib.env.version!==RUNTIME_VERSION)throw Error('Unexpected Transformers.js runtime version');
+  lib.env.allowLocalModels=false;lib.env.allowRemoteModels=true;lib.env.remoteHost='https://huggingface.co/';lib.env.useFS=false;lib.env.useFSCache=false;lib.env.useBrowserCache=false;let cache='unavailable';
+  try{await caches.open('transformers-cache');lib.env.useBrowserCache=true;cache='available'}catch{}
+  library={lib,cache,wasmReady:false};
+ }
+ if(!tokenizerOnly&&!library.wasmReady){
+  const wasm=library.lib.env.backends.onnx.wasm;if(!wasm)throw Error('ONNX WebAssembly backend unavailable');
+  wasm.numThreads=1;wasm.proxy=false;wasm.wasmPaths=await runtimeWasmPaths('vision-runtime',true,{signal,status});library.wasmReady=true;
+ }
+ return library
+}
 const rawImage=(lib,image)=>new lib.RawImage(new Uint8ClampedArray(image.rgb),image.width,image.height,3);
 export function normalized(v){const a=Array.from(v),n=Math.hypot(...a);if(!a.length||!Number.isFinite(n)||!n)throw Error('Invalid embedding');return a.map(x=>x/n)}
 export function cosine(a,b){if(!Array.isArray(a)||!Array.isArray(b)||!a.length||a.length!==b.length)return null;let d=0;for(let i=0;i<a.length;i++)d+=a[i]*b[i];return Number.isFinite(d)?Math.max(-1,Math.min(1,d)):null}
