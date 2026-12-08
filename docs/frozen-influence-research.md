@@ -46,3 +46,23 @@ Competing-reference experiment: compare mean candidate influence against develop
 Simple cosine also matched exact gain on all 45 previous Experiment 13B exhaustive corruption mixtures (90/90 defective appearances, 0/360 valid appearances flagged). Exact quadratic gain does not demonstrate added value here; keep it as research control and consider cosine-only first-pass screening. A genuine high-quality incompatible-image benchmark still needs curated target/foreign examples, matched conditioning (including shared prompt), rare-but-valid diversity, independent datasets and actual training outcomes. No automatic exclusion.
 
 All three synthetic math/reference regression tests passed locally against the committed blob contents. The cohort run used the standalone collector/evaluator; the unified collector has not been independently rerun end-to-end. No source images, individual captions, token IDs or model weights published.
+
+
+## Experiment 13G — Subject-matched style-cohort test (native CPU)
+
+24 previously untested relative to 13E images: 6 wolves and 6 foxes per cohort, 3 per subject/cohort in development and confirmation. Selection restricted to caption tags solo and anthro with exactly one of wolf/fox; Hungarian pairing across cohorts using 17 normalized tag attributes, mean disagreement 4.75/17. All 24 byte hashes distinct; min cross-split 63-bit crop pHash distance 20. Tags are proxies and artist attribution/actual style/quality not independently verified. Learned null context with full mask for all samples (not empty text), 4 disjoint banks at .5/.7, paired noise within matches; 192 forward sample evaluations, 123.97 s, zero updates.
+
+Blind mixtures consist of three target-cohort majority-subject examples, one target-cohort minority-subject example, and one foreign-cohort same-majority-subject example. All combinations: 18 mixtures per target per split; threshold valid dev 10th percentile, unchanged on confirmation. Blind selector uses only pooled features, never labels; oracle uses known reference membership for comparison. Results (confirmation):
+
+| Metric | A AUROC | A recall | A FPR | B AUROC | B recall | B FPR |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Robust cosine | .9568 | .6111 | 0 | .9861 | .9444 | .0833 |
+| Robust exact gain .001 | .9545 | .6111 | 0 | .9861 | .9444 | .0833 |
+| Robust representation neighbor | 1 | 1 | .4583 | 1 | 1 | 0 |
+| Raw loss (negative) | .8611 | .5 | 0 | .1389 | 0 | 0 |
+
+Cosine protected all 36 minority-subject appearances, detected 28/36 foreign appearances, falsely flagged 6/144 valid appearances. These are repeated appearances, only 12 distinct confirmation sources. Target A fails the 80% recall gate; both meet <=10% FPR. Representation neighbor has perfect ranking but poor threshold transfer for A (33.3% minority false positives), so do not substitute as validated detector. Exact gain again adds no demonstrated value.
+
+Guided competing references: same-subject development anchors assign 12/12 confirmation images to the correct cohort using signed cosine margin; opposite-subject anchors assign 11/12 (11/12 both independent banks; rank agreement .951). Both anchor configurations AUROC 1. Four anchor contrasts (each target and anchor subject) ranked the three same-cohort other-subject confirmation images above the three foreign same-subject confirmation images in all 36 pairwise comparisons. This supports subject-diversity preservation in these two cohorts, not style isolation, automatic detection readiness, or causal LoRA harm. Residual composition, background, color, and quality confounding remains. Need independent curated datasets with explicit target style/subject labels and eventually causal Fizgig validation.
+
+Reproduction: collector --mode matched expects subject (wolf/fox), cohort, pair, split, archive and image, no caption IDs; 3 per split/cohort/subject. Run tools/research/evaluate_matched_subjects.py on the local tensor cache. Actual native run used the standalone previous 13E collector and evaluator adapted for null context and subject matching; consolidated repository collector has not been independently rerun end-to-end. No private data committed; no public interface changes.
