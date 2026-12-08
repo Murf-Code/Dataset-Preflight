@@ -1,3 +1,4 @@
+import {readSeed} from './asset-seed.js';
 import {clearRuntimeCache} from './runtime-cache.js';
 // Verified, revision-scoped local model storage. No dataset content is fetched or uploaded.
 export const MODEL='AuroraAI-Research/AuroraIMG2-100M';
@@ -31,6 +32,8 @@ export async function downloadModel(m,{signal,onProgress=()=>{}}={}){
  const c=await storage();let done=0;
  for(const f of m.files){signal?.throwIfAborted();const key=url(f.name,m.revision),cached=await c.match(key);
  if(cached){try{await verify(await cached.arrayBuffer(),f);done+=f.bytes;onProgress(done,m.bytes,f.name);continue}catch{await c.delete(key)}}
+ const seeded=await readSeed('aurora100-probe',f.name,{signal,expectedHash:f.sha256,expectedBytes:f.bytes});
+ if(seeded){await verify(seeded,f);await c.put(key,new Response(seeded));done+=f.bytes;onProgress(done,m.bytes,f.name);continue}
  const r=await fetch(downloadURL(f.name,m.revision),{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok||!r.body)throw Error('Download failed: '+f.name+' (HTTP '+r.status+').');
  const reader=r.body.getReader(),buffer=new Uint8Array(f.bytes);let offset=0;
  try{while(true){signal?.throwIfAborted();const {done:end,value}=await reader.read();if(end)break;if(offset+value.byteLength>f.bytes)throw Error('Unexpected file size: '+f.name);buffer.set(value,offset);offset+=value.byteLength;onProgress(done+offset,m.bytes,f.name)}}finally{await reader.cancel().catch(()=>{})}

@@ -10,7 +10,7 @@ import {prepareProbeRuntime,RUNTIME_FILES as PROBE_RUNTIME_FILES} from './prepar
 const tunnel=process.argv.includes('--tunnel');
 const root=await realpath(resolve(process.env.APP_ROOT||fileURLToPath(new URL('.',import.meta.url))));
 const port=Number(process.env.PORT||(tunnel?5186:5173));
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm','.onnx':'application/octet-stream','.json':'application/json'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.wasm':'application/wasm','.onnx':'application/octet-stream','.json':'application/json','.gz':'application/gzip'};
 if(!Number.isInteger(port)||port<0||port>65535)throw Error('Invalid PORT');
 const server=createServer(async(req,res)=>{
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(tunnel?{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Content-Security-Policy':'frame-ancestors https://civitai.com https://www.civitai.com https://civitai.red https://www.civitai.red https://civitai.green https://www.civitai.green https://civitai.blue https://www.civitai.blue'}:{})};
@@ -20,6 +20,11 @@ const server=createServer(async(req,res)=>{
   const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   // URL-encoded slash/backslash and traversal must not expose files outside src.
   const rel=pathname==='/'?'index.html':pathname.slice(1);
+  if(/^src\/asset-seeds\/(?:manifest\.json|[a-zA-Z0-9_.-]+\.gz|[A-Z]+-LICENSE\.txt)$/.test(rel)){
+   let data;for(const path of [resolve(root,rel),resolve(root,'dist',rel)]){try{data=await readFile(path);break}catch(e){if(e.code!=='ENOENT')throw e}}
+   if(!data)throw Error('Seed unavailable');
+   res.writeHead(200,{...headers,'Content-Type':types[extname(rel)]??'text/plain; charset=utf-8','Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return
+  }
   const runtimeAsset=rel.startsWith('src/vision-runtime/')?rel.slice('src/vision-runtime/'.length):null;
   if(runtimeAsset&&RUNTIME_FILES.includes(runtimeAsset)&&runtimeAsset!=='LICENSE'){
    let data;try{data=await readFile(resolve(root,rel))}catch{const dir=await prepareVisionRuntime();data=await readFile(resolve(dir,runtimeAsset))}

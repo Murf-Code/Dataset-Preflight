@@ -54,7 +54,7 @@ jobs:
           JS
       - name: Assemble offline static package
         run: |
-          cp serve.mjs prepare-vision.mjs prepare-probe-runtime.mjs package.json dist/
+          cp serve.mjs prepare-vision.mjs prepare-probe-runtime.mjs prepare-asset-seeds.mjs package.json dist/
           printf '%s\n' 'Dataset Preflight — prebuilt browser app' 'All Aurora model files and browser runtimes are included.' 'For local development with Node.js 22+: extract this archive, then run node serve.mjs from the extracted directory and open http://localhost:5173.' 'For browser-only use, deploy the static files on a compatible HTTPS static host. No Python or CUDA is required.' > dist/START-HERE.txt
       - uses: actions/upload-artifact@v4
         with:

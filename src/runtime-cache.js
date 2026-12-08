@@ -1,3 +1,4 @@
+import {readSeed} from './asset-seed.js';
 // Runtime downloads are separate from the app archive. Use only fixed pinned sources.
 export const RUNTIME_CACHE='preflight-runtime-v1';
 const specs={
@@ -26,6 +27,10 @@ export async function runtimeBlobURL(kind,name,{signal,status=()=>{}}={}){
  const cache=await caches.open(RUNTIME_CACHE),expected=spec.files[name];
  let bytes,cached=await cache.match(key.href);
  if(cached){try{bytes=await cached.arrayBuffer();validate(bytes,name);const hash=await digest(bytes);if(hash!==(expected??cached.headers.get('x-runtime-sha256')))throw Error('Runtime integrity failure')}catch{bytes=null;await cache.delete(key.href)}}
+ if(!bytes){
+  bytes=await readSeed(kind,name,{signal,status,expectedHash:expected});
+  if(bytes){validate(bytes,name);const hash=await digest(bytes);await cache.put(key.href,new Response(bytes,{headers:{'x-runtime-sha256':hash}}))}
+ }
  if(!bytes){
   status('Downloading processing runtime · '+name);
   let error;
