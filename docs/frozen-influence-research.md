@@ -206,3 +206,12 @@ On the 913-image export this rule replays as 44 red, 3 orange, 92 yellow
 upper quota is applied. Import keeps the saved verdicts. The controlled
 single-condition archive showed false flags at 70%, so red remains a
 manual review priority and the new cross-condition rule still needs validation.
+
+### 72.5% relative cutoff
+
+The next replay widens routing and review from 70% to 72.5%, with four original
+banks still required for relative red. The saved 913-image evidence yields 54 red
+at 72.5%, compared with 44 at 70%. Respectively 35 and 27 caption-qualified
+images have no stored visual scores. This is a sensitivity check on the same
+dataset. The new cutoff is an exploratory review setting and has no measured
+false-positive rate for the joint four-bank rule.

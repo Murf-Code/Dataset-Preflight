@@ -28,6 +28,8 @@ test('review distinguishes abstention, repeated low compatibility, local diversi
   assert.equal(screenForConfirmation(wider.caption,base.medians,[-1,-1],{wider:false}),false);
   assert.equal(screenForConfirmation([.19,.3],base.medians,[-1,-1]),false);
   assert.equal(run(wider),'paired-relative-low');
+  assert.equal(run({...wider,caption:[.215,.216],visual:[.212,.216]}),'paired-relative-low');
+  assert.equal(run({...wider,caption:[.215,.218],visual:[.212,.216]}),'mixed');
   assert.equal(reviewEvidence({...base,...wider}).status,'red');
   assert.equal(run({...wider,locked:false}),'abstained');
   assert.equal(run({...wider,visual:[.18,.23]}),'mixed');

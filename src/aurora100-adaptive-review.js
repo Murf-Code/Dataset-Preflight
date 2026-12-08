@@ -3,7 +3,7 @@ import {cosine, quantile, unit} from './aurora100-influence-math.js';
 export const AUTO_INFLUENCE_METHOD = 'frozen-influence-adaptive-v1';
 const SCREEN_RATIO = .55;
 const CONFIRM_RATIO = .5;
-const WIDER_REVIEW_RATIO = .7;
+const WIDER_REVIEW_RATIO = .725;
 const MAX_REFERENCES = 24;
 const MAX_CONTROLS = 24;
 
@@ -114,7 +114,7 @@ export function reviewEvidence({caption, medians, stable, triggered, visual, vis
   // reference center and can support an orange review only.
   if (weakBanks(caption, medians, WIDER_REVIEW_RATIO).every(Boolean) &&
       weakBanks(visual, visualMedians, WIDER_REVIEW_RATIO).every(Boolean)) {
-    return {status:'red', evidence:'paired-relative-low', reason:'Both original caption and both original visual scores were below 70% of their respective medians. Priority for manual review.'};
+    return {status:'red', evidence:'paired-relative-low', reason:'Both original caption and both original visual scores were below 72.5% of their respective medians. Priority for manual review.'};
   }
   function confirmedBelow(ratio) {
     if (!weakBanks(caption, medians, ratio).every(Boolean)) return false;
@@ -126,7 +126,7 @@ export function reviewEvidence({caption, medians, stable, triggered, visual, vis
     return {status:'yellow', evidence:'repeated-low', reason:'Compatibility was below half the respective medians across caption and repeated visual comparisons. Review this image first.'};
   }
   if (confirmedBelow(WIDER_REVIEW_RATIO)) {
-    return {status:'yellow', evidence:'wider-review', reason:'Compatibility was below 70% of the respective medians across caption and repeated visual comparisons. Check whether the image adds needed coverage.'};
+    return {status:'yellow', evidence:'wider-review', reason:'Compatibility was below 72.5% of the respective medians across caption and repeated visual comparisons. Check whether the image adds needed coverage.'};
   }
   return {status:'yellow', evidence:'mixed', reason:'Caption and visual comparisons did not consistently show weak compatibility. Review in dataset context.'};
 }

@@ -51,7 +51,7 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   evidenceNote.hidden=!automaticReport;
   if(automaticReport){
    const ref=report.reference_summary??{};
-   evidenceNote.textContent=(ref.visually_measured??0)+' images received targeted visual confirmation. Red requires both original banks in both modes to be below 70% of their medians in new scans. Orange can include redraw-supported results. Sort by Weakest first to compare the initial banks. These are compatibility measurements for manual review. LoRA impact remains unvalidated.';
+   evidenceNote.textContent=(ref.visually_measured??0)+' images received targeted visual confirmation. Red requires both original banks in both modes to be below 72.5% of their medians in new scans. Orange can include redraw-supported results. Sort by Weakest first to compare the initial banks. These are compatibility measurements for manual review. LoRA impact remains unvalidated.';
   }
   $('la-groups').hidden=automaticReport;
   const stale=report&&(pool.some(r=>!matchedSet.has(identity(r)))||matches.some(({row})=>row.decision==='poor')||matches.some(({row,r})=>typeof r.manual_keep==='boolean'&&r.manual_keep!==(row.decision==='keep')));
