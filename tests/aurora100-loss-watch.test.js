@@ -25,6 +25,7 @@ test('real training loop uses every image each epoch, no folds, no extra denoise
  for(let ep=0;ep<16;ep++)assert.equal(new Set(seen.slice(ep*10,(ep+1)*10).map(x=>x[0])).size,10);
  assert.ok(report.records.every(r=>r.epoch_history.length===16&&r.epoch_history.slice(0,9).every(x=>!x.group)));
  assert.ok(report.records.every(r=>r.global_verdict===r.verdict&&r.global_mean_residual===r.mean_residual));
+ assert.ok(report.records.every(r=>JSON.stringify(r.global_stats)===JSON.stringify(r.group_stats)));
  assert.equal(matchAnalysis(report,rows).length,10);assert.equal(rows[0].decision,'keep');assert.equal(scanPlan('deep').epochs,32);
  assert.match(reviewExplanation(report.records[9]),/difficulty|improvement|loss|training/i);
 });
