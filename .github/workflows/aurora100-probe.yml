@@ -59,6 +59,7 @@ jobs:
           path: dist/
           if-no-files-found: error
       - run: npm run build
+      - run: python tools/check-slim-archive.py
       - uses: actions/upload-artifact@v4
         with:
           name: dataset-preflight-app-under-10mb

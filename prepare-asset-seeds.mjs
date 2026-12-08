@@ -2,11 +2,12 @@
 // against the same conservative budget as the original Civitai bundle.
 import {mkdir,readFile,writeFile,readdir,stat} from 'node:fs/promises';
 import {join} from 'node:path';
-import {gzipSync} from 'node:zlib';
+import {gzipSync,deflateRawSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {prepareVisionRuntime} from './prepare-vision.mjs';
 import {prepareProbeRuntime} from './prepare-probe-runtime.mjs';
-export const APP_BUDGET=7_000_000; // Leaves room for base64, ZIP metadata and host envelope.
+export const APP_BUDGET=7_000_000; // Estimated ZIP bytes, below 10 MB after base64.
+export const ZIP_HEADROOM=256_000; // Go CLI compression and host-envelope allowance.
 const hash=b=>createHash('sha256').update(b).digest('hex');
 export async function appSize(dir){
  let total=0;
@@ -16,14 +17,17 @@ export async function appSize(dir){
   else{
    const n=(await stat(path)).size;
    if(n>10_000_000)throw Error('App file exceeds 10 MB: '+path);
-   total+=n+256+2*Buffer.byteLength(path);
+   // Civitai packages files with ZIP Deflate. Count gzip seeds as stored bytes
+   // plus worst-case block overhead; estimate other entries using standard Deflate.
+   const compressed=path.endsWith('.gz')?n+Math.ceil(n/16383)*5+64:deflateRawSync(await readFile(path),{level:6}).length;
+   total+=compressed+256+2*Buffer.byteLength(path);
   }
  }
  return total;
 }
 export function selectSeeds(candidates,budget){
  let used=0;const selected=[];
- for(const candidate of candidates){const cost=candidate.gzip.length+512;if(cost<=budget-used){selected.push(candidate);used+=cost}}
+ for(const candidate of candidates){const cost=candidate.gzip.length+Math.ceil(candidate.gzip.length/16383)*5+768;if(cost<=budget-used){selected.push(candidate);used+=cost}}
  return {selected,used};
 }
 async function tokenizer(){
@@ -39,7 +43,7 @@ async function tokenizer(){
  return b;
 }
 export async function prepareAssetSeeds(dist){
- const base=await appSize(dist),budget=APP_BUDGET-base-64_000;
+ const base=await appSize(dist),budget=APP_BUDGET-base-ZIP_HEADROOM-64_000;
  if(budget<=0)throw Error('No space for asset seed manifest.');
  const [vision,probe]=await Promise.all([prepareVisionRuntime(),prepareProbeRuntime()]);
  const candidates=[];
@@ -62,8 +66,8 @@ export async function prepareAssetSeeds(dist){
  await writeFile(join(root,'TRANSFORMERS-LICENSE.txt'),await readFile(join(vision,'LICENSE')));
  const saved=selected.reduce((n,c)=>n+c.bytes,0),packed=selected.reduce((n,c)=>n+c.gzip.length,0);
  const size=await appSize(dist);
- if(size>APP_BUDGET)throw Error('Seeded app exceeds budget: '+size);
+ if(size+ZIP_HEADROOM>APP_BUDGET)throw Error('Seeded app exceeds budget: '+size);
  console.log('Seeded assets:',selected.map(c=>c.kind+'/'+c.name).join(', '));
- console.log('Seeded raw bytes:',saved,'compressed bytes:',packed,'conservative package bytes:',size,'base64 bound:',Math.ceil(size/3)*4);
+ console.log('Seeded raw bytes:',saved,'compressed bytes:',packed,'estimated ZIP bytes:',size,'base64 budget with headroom:',Math.ceil((size+ZIP_HEADROOM)/3)*4);
  return {size,saved,packed,files};
 }

@@ -13,6 +13,6 @@ test('seed round trip, length bounds, and hash mismatch',async()=>{
 });
 test('seed packing keeps headroom and skips oversized files',()=>{
  const candidates=[{name:'common',gzip:Buffer.alloc(50)},{name:'gpu',gzip:Buffer.alloc(3000)},{name:'cpu',gzip:Buffer.alloc(600)}];
- const {selected,used}=selectSeeds(candidates,1700);
- assert.deepEqual(selected.map(x=>x.name),['common','cpu']);assert.ok(used<=1700);
+ const {selected,used}=selectSeeds(candidates,2400);
+ assert.deepEqual(selected.map(x=>x.name),['common','cpu']);assert.ok(used<=2400);
 });
