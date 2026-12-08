@@ -19,9 +19,9 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   $('la-dataset').textContent=pool.length+' eligible images · '+kept+' Keep preferences · '+(rows.length-pool.length)+' excluded';
   $('la-mode-description').textContent=mode.value==='quick'?'Lighter grouping and reference training, then confirm uncertain or flagged images.':'More grouping draws, reference training and validation peers. Both modes use Aurora 100M.';
   $('la-device-description').textContent=device.value==='gpu'?gpu+'; explicit GPU request, no whole-model fallback.':device.value==='cpu'?'CPU WebAssembly requested.':'Try WebGPU, then visibly fall back to CPU if initialization fails.';
-  $('la-cache-status').textContent=manifest?(cached?.complete?'Files cached · '+mb(cached.bytes)+' · verified before execution':mb(cached?.bytes??0)+' / '+mb(manifest.bytes)+' cached'):'Estimated one-time model download ~250 MB. Check for a packaged model.';
+  $('la-cache-status').textContent=manifest?(cached?.complete?'Files cached · '+mb(cached.bytes)+' · verified before execution':mb(cached?.bytes??0)+' / '+mb(manifest.bytes)+' cached'):'One-time model download ~225 MB, plus processing runtime. Stored in your browser cache.';
   download.disabled=busy||!manifest;remove.disabled=busy||!globalThis.caches;refresh.disabled=busy;stop.disabled=!controller||controller.signal.aborted;mode.disabled=device.disabled=importer.disabled=busy;
-  start.disabled=busy||uniqueCount<10;start.textContent=busy?'Working…':cached?.complete?'Analyze dataset':manifest?'Download & analyze':'Check model & analyze';start.title=uniqueCount<10?'At least ten distinct image/caption pairs required.':'Experimental 100M training assessment.';
+  start.disabled=busy||uniqueCount<10;start.textContent=busy?'Working…':cached?.complete?'Analyze dataset':manifest?'Download & analyze':'Download & analyze';start.title=uniqueCount<10?'At least ten distinct image/caption pairs required.':'Experimental 100M training assessment.';
   $('la-empty').textContent=uniqueCount<10?'Import at least ten distinct eligible images. Small groups may remain uncertain.':'Ready to start an experimental scan. The processing device is checked automatically before analysis.';
   diagnostics.textContent='Requested: '+device.value+' · Last actual backend: '+(actual?actual.detail:'none')+' · '+gpu+' · '+(manifest?'Revision '+manifest.revision+' · '+(manifest.precision??'precision unspecified'):'No verified manifest')+(actual?.fallback?' · Auto fallback: '+actual.fallback:'')+(actual?.self_test?' · Backend parity: '+JSON.stringify(actual.self_test.relative_rms):'')+(assetError?' · '+assetError:'');
   for(const control of [group,color,sort,manual,search,$('la-reset-filters')])control.disabled=busy;
@@ -55,7 +55,7 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   try{await fn(signal)}catch(e){assetError=signal.aborted?'Cancelled. Completed model files and previous results were retained.':String(e?.message??e);say(assetError,signal.aborted?'warning':'error')}
   finally{if(manifest)try{cached=await cacheState(manifest)}catch{}if(signal.aborted){analysisProgress.hidden=true;$('la-phase').textContent='';}controller=null;setBusy(false);renderApp();render()}
  }
- async function check(signal){say('Checking model package…');gpu=await probeGPU();manifest=await getManifest(signal);cached=await cacheState(manifest);render();return manifest}
+ async function check(signal){say('Checking model availability…');gpu=await probeGPU();manifest=await getManifest(signal);cached=await cacheState(manifest);render();return manifest}
  async function prepare(signal){
   if(!manifest)await check(signal);
   if(!cached?.complete&&!confirm('Download '+mb(manifest.bytes-(cached?.bytes??0))+' of model files? They will be cached on this device.'))throw Error('Download declined.');

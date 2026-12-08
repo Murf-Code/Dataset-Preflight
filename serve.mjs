@@ -2,6 +2,8 @@ import {createServer} from 'node:http';
 import {readFile,realpath} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {prepareVisionRuntime,RUNTIME_FILES} from './prepare-vision.mjs';
 import {prepareProbeRuntime,RUNTIME_FILES as PROBE_RUNTIME_FILES} from './prepare-probe-runtime.mjs';
 // Only public app assets are served: never expose project metadata, tests, .env or credentials.
@@ -24,7 +26,29 @@ const server=createServer(async(req,res)=>{
    res.writeHead(200,{...headers,'Content-Type':types[extname(runtimeAsset)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return;
   }
   const a100=rel.match(/^src\/aurora100-probe\/(manifest\.json|encoder\.onnx|text\.onnx|velocity\.onnx|tokenizer\.json)$/)?.[1];
-  if(a100){let data;try{data=await readFile(resolve(root,rel))}catch{data=await readFile(resolve(root,'.cache','aurora100-probe',a100))}res.writeHead(200,{...headers,'Content-Type':types[extname(a100)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}
+  if(a100){
+   let data;
+   for(const path of [resolve(root,rel),resolve(root,'.cache','aurora100-probe',a100)]){
+    try{data=await readFile(path);break}catch(e){if(e.code!=='ENOENT')throw e}
+   }
+   if(data){res.writeHead(200,{...headers,'Content-Type':types[extname(a100)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}
+   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),600000),cancel=()=>{if(!res.writableEnded)abort.abort()};
+   res.once('close',cancel);
+   try{
+    const upstream=await fetch('https://github.com/Murf-Code/Dataset-Preflight/releases/download/aurora100-model-v1/'+a100,{method:req.method,redirect:'follow',signal:abort.signal,headers:{Accept:'application/octet-stream'}});
+    if(!upstream.ok){await upstream.body?.cancel();res.writeHead(upstream.status===404?503:502,{...headers,'Content-Type':'text/plain; charset=utf-8'});res.end('Verified model download temporarily unavailable.');return}
+    const len=upstream.headers.get('content-length'),limit=a100==='manifest.json'?1024**2:300_000_000;
+    if(len&&(!/^\d+$/.test(len)||Number(len)>limit))throw Error('Unexpected model file size');
+    const outHeaders={...headers,'Content-Type':types[extname(a100)]};
+    if(len&&!upstream.headers.get('content-encoding'))outHeaders['Content-Length']=len;
+    res.writeHead(200,outHeaders);
+    if(req.method==='HEAD'){res.end();return}
+    if(!upstream.body)throw Error('Model download body missing');
+    let bytes=0;await pipeline(Readable.fromWeb(upstream.body),async function*(source){for await(const chunk of source){bytes+=chunk.length;if(bytes>limit)throw Error('Model file exceeds size limit');yield chunk}},res,{signal:abort.signal});
+   }catch(e){if(!res.headersSent){res.writeHead(502,{...headers,'Content-Type':'text/plain; charset=utf-8'});res.end('Model download failed. Retry when connected.')}else if(!res.destroyed)res.destroy()}
+   finally{clearTimeout(timer);res.off('close',cancel)}
+   return;
+  }
   const probeRuntime=rel.startsWith('src/probe-runtime/')?rel.slice('src/probe-runtime/'.length):null;
   const probeAsset=rel.startsWith('src/aurora-probe/')?rel.slice('src/aurora-probe/'.length):null;
   if((probeRuntime&&PROBE_RUNTIME_FILES.includes(probeRuntime)&&probeRuntime!=='LICENSE')||(probeAsset&&["manifest.json","encoder.onnx","text.onnx","velocity.onnx","tokenizer.json"].includes(probeAsset))){const name=probeRuntime||probeAsset;let data;try{data=await readFile(resolve(root,rel))}catch{data=await readFile(resolve(probeRuntime?await prepareProbeRuntime():resolve(root,'.cache','aurora-probe'),name))}res.writeHead(200,{...headers,'Content-Type':types[extname(name)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}

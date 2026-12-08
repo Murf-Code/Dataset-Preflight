@@ -27,7 +27,7 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - run: npm run build -- --with-assets
       - name: Verify packaged probe runtime and model assets
         shell: bash
         run: |

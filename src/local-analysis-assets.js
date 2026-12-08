@@ -2,6 +2,11 @@
 export const MODEL='AuroraAI-Research/AuroraIMG2-100M';
 export const ROOT=new URL('./aurora100-probe/',import.meta.url);
 export const CACHE='preflight-aurora100-v1';
+export const REVISION='8a79ccc3e1c3de521f820c1a5f0544b46debdae8';
+// Static hosts can supply a CORS-enabled model mirror with this optional app setting.
+// Local development uses same-origin routes backed by versioned release assets.
+const downloadRoot=()=>{const base=globalThis.PREFLIGHT_MODEL_ROOT;if(!base)return ROOT;const u=new URL(base,ROOT);if(u.protocol!=='https:')throw Error('Remote model source must use HTTPS');return u};
+const downloadURL=(name,revision)=>{const u=new URL(name,downloadRoot());if(revision)u.searchParams.set('revision',revision);return u.href};
 const REQUIRED=['encoder.onnx','text.onnx','velocity.onnx','tokenizer.json'];
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 export function validateManifest(m){
@@ -16,7 +21,7 @@ async function verify(buffer,f){if(buffer.byteLength!==f.bytes||hex(await crypto
 async function storage(){if(!globalThis.caches)throw Error('Persistent model cache unavailable in this browser context.');return caches.open(CACHE)}
 export async function getManifest(signal){
  const cache=await storage(),key=url('manifest.json');
- try{const r=await fetch(key,{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Model package not published (HTTP '+r.status+').');const m=validateManifest(await r.json());await cache.put(key,new Response(JSON.stringify(m)));return m}
+ try{const r=await fetch(downloadURL('manifest.json'),{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Model download unavailable (HTTP '+r.status+'). Retry when connected.');const m=validateManifest(await r.json());await cache.put(key,new Response(JSON.stringify(m)));return m}
  catch(e){if(signal?.aborted)throw e;const cached=await cache.match(key);if(cached)return validateManifest(await cached.json());throw e}
 }
 export async function cacheState(m){const c=await storage();let bytes=0;for(const f of m.files){const r=await c.match(url(f.name,m.revision));if(r)bytes+=f.bytes}return {bytes,total:m.bytes,complete:bytes===m.bytes}}
@@ -25,7 +30,7 @@ export async function downloadModel(m,{signal,onProgress=()=>{}}={}){
  const c=await storage();let done=0;
  for(const f of m.files){signal?.throwIfAborted();const key=url(f.name,m.revision),cached=await c.match(key);
  if(cached){try{await verify(await cached.arrayBuffer(),f);done+=f.bytes;onProgress(done,m.bytes,f.name);continue}catch{await c.delete(key)}}
- const r=await fetch(key,{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok||!r.body)throw Error('Download failed: '+f.name+' (HTTP '+r.status+').');
+ const r=await fetch(downloadURL(f.name,m.revision),{signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok||!r.body)throw Error('Download failed: '+f.name+' (HTTP '+r.status+').');
  const reader=r.body.getReader(),buffer=new Uint8Array(f.bytes);let offset=0;
  try{while(true){signal?.throwIfAborted();const {done:end,value}=await reader.read();if(end)break;if(offset+value.byteLength>f.bytes)throw Error('Unexpected file size: '+f.name);buffer.set(value,offset);offset+=value.byteLength;onProgress(done+offset,m.bytes,f.name)}}finally{await reader.cancel().catch(()=>{})}
  if(offset!==f.bytes)throw Error('Incomplete download: '+f.name);await verify(buffer.buffer,f);signal?.throwIfAborted();await c.put(key,new Response(buffer));done+=f.bytes;onProgress(done,m.bytes,f.name);
