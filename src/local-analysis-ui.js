@@ -60,7 +60,7 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   try{await fn(signal)}catch(e){assetError=signal.aborted?'Cancelled. Completed model files and previous results were retained.':String(e?.message??e);say(assetError,signal.aborted?'warning':'error')}
   finally{if(manifest)try{cached=await cacheState(manifest)}catch{}if(signal.aborted){analysisProgress.hidden=true;$('la-phase').textContent='';}controller=null;setBusy(false);renderApp();render()}
  }
- async function check(signal){say('Checking model availability…');gpu=await probeGPU();manifest=await getManifest(signal);cached=await cacheState(manifest);render();return manifest}
+ async function check(signal){say('Checking model availability…');gpu=await probeGPU();manifest=await getManifest(signal,method.value==='influence'?'aurora100-flow-head-v2':undefined);cached=await cacheState(manifest);render();return manifest}
  async function prepare(signal){
   if(!manifest)await check(signal);
   if(!cached?.complete&&!confirm('Download '+mb(manifest.bytes-(cached?.bytes??0))+' of model files? They will be cached on this device.'))throw Error('Download declined.');

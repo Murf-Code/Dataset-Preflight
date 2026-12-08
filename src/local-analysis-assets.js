@@ -21,10 +21,10 @@ export function validateManifest(m){
 const url=(name,revision)=>{const u=new URL(name,ROOT);if(revision)u.searchParams.set('revision',revision);return u.href};
 async function verify(buffer,f){if(buffer.byteLength!==f.bytes||hex(await crypto.subtle.digest('SHA-256',buffer))!==f.sha256)throw Error('Integrity check failed: '+f.name);return buffer}
 async function storage(){if(!globalThis.caches)throw Error('Persistent model cache unavailable in this browser context.');return caches.open(CACHE)}
-export async function getManifest(signal){
+export async function getManifest(signal,requiredContract){
  const cache=await storage(),key=url('manifest.json');
- try{const r=await fetch(downloadURL('manifest.json'),{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Model download unavailable (HTTP '+r.status+'). Retry when connected.');const m=validateManifest(await r.json());await cache.put(key,new Response(JSON.stringify(m)));return m}
- catch(e){if(signal?.aborted)throw e;const cached=await cache.match(key);if(cached)return validateManifest(await cached.json());throw e}
+ try{const r=await fetch(downloadURL('manifest.json',undefined,requiredContract),{signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Model download unavailable (HTTP '+r.status+'). Retry when connected.');const m=validateManifest(await r.json());if(requiredContract&&m.graph_contract!==requiredContract)throw Error('Requested model graph contract unavailable.');await cache.put(key,new Response(JSON.stringify(m)));return m}
+ catch(e){if(signal?.aborted)throw e;const cached=await cache.match(key);if(cached){const m=validateManifest(await cached.json());if(!requiredContract||m.graph_contract===requiredContract)return m}throw e}
 }
 export async function cacheState(m){const c=await storage();let bytes=0;for(const f of m.files){const key=url(f.name,m.revision),r=await c.match(key);if(!r)continue;if(r.headers.get('X-Model-Sha256')===f.sha256){bytes+=f.bytes;continue}try{const b=await verify(await r.arrayBuffer(),f);await c.put(key,new Response(b,{headers:{'X-Model-Sha256':f.sha256}}));bytes+=f.bytes}catch{/* Old graph or corrupt cache: retain until download replaces it. */}}return {bytes,total:m.bytes,complete:bytes===m.bytes}}
 export async function readModelFile(m,name){const f=m.files.find(f=>f.name===name);if(!f)throw Error('Unknown model file.');const c=await storage(),key=url(name,m.revision),r=await c.match(key);if(!r)throw Error('Model asset missing: '+name);try{return await verify(await r.arrayBuffer(),f)}catch(e){await c.delete(key);throw e}}

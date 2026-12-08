@@ -35,7 +35,7 @@ const server=createServer(async(req,res)=>{
    let data;const contract=new URL(req.url,'http://localhost').searchParams.get('contract');
    if(contract&&!['aurora100-flow-head-v1','aurora100-flow-head-v2'].includes(contract))throw Error('Unsupported graph contract');
    for(const dir of [resolve(root,'src','aurora100-probe'),resolve(root,'.cache','aurora100-probe')]){
-    try{const m=JSON.parse(await readFile(resolve(dir,'manifest.json'),'utf8'));if((contract&&m.graph_contract!==contract)||(!contract&&a100==='manifest.json'&&m.graph_contract!=='aurora100-flow-head-v2'))continue;data=await readFile(resolve(dir,a100));break}catch(e){if(e.code!=='ENOENT')throw e}
+    try{const m=JSON.parse(await readFile(resolve(dir,'manifest.json'),'utf8'));if(contract&&m.graph_contract!==contract)continue;data=await readFile(resolve(dir,a100));break}catch(e){if(e.code!=='ENOENT')throw e}
    }
    if(data){res.writeHead(200,{...headers,'Content-Type':types[extname(a100)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}
    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),600000),cancel=()=>{if(!res.writableEnded)abort.abort()};
