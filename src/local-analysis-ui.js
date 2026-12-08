@@ -6,7 +6,7 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.te
 const mb=n=>(n/1e6).toFixed(1)+' MB';
 const getPref=(key,fallback)=>{try{return localStorage.getItem('preflight-analysis-'+key)||fallback}catch{return fallback}};
 const setPref=(key,value)=>{try{localStorage.setItem('preflight-analysis-'+key,value)}catch{}};
-const reviewOrder=['gradient-opposition','repeated-low','wider-review','visual-only-low','mixed','abstained','missing-caption','compatible-peers','protected','no-signal'];
+const reviewOrder=['gradient-opposition','paired-relative-low','repeated-low','wider-review','visual-only-low','mixed','abstained','missing-caption','compatible-peers','protected','no-signal'];
 const identity=r=>r.imageHash+'\0'+r.captionHash;
 export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,save,inspect,openResults,decide}){
  const $=id=>document.getElementById(id),start=$('la-start'),mode=$('la-mode'),method=$('la-method'),conditioning=$('la-conditioning'),device=$('la-device'),download=$('la-download'),remove=$('la-clear'),refresh=$('la-refresh'),stop=$('la-stop'),progress=$('la-progress'),analysisProgress=$('la-analysis-progress'),message=$('la-status'),source=$('la-source'),results=$('la-results'),gallery=$('la-gallery'),group=$('la-group'),color=$('la-color'),sort=$('la-sort'),manual=$('la-manual'),search=$('la-search'),importer=$('la-import'),exporter=$('la-export'),overview=$('la-overview'),diagnostics=$('la-diagnostics'),research=$('la-use-research');
@@ -51,7 +51,7 @@ export function setupLocalAnalysis({getRows,getFile,isBusy,setBusy,renderApp,sav
   evidenceNote.hidden=!automaticReport;
   if(automaticReport){
    const ref=report.reference_summary??{};
-   evidenceNote.textContent=(ref.visually_measured??0)+' images received targeted visual confirmation. Review priority puts the below-half-median results ahead of the wider 70% tier. Sort by Weakest first to compare the initial banks. These are compatibility measurements for manual review. LoRA impact remains unvalidated.';
+   evidenceNote.textContent=(ref.visually_measured??0)+' images received targeted visual confirmation. Red requires both original banks in both modes to be below 70% of their medians in new scans. Orange can include redraw-supported results. Sort by Weakest first to compare the initial banks. These are compatibility measurements for manual review. LoRA impact remains unvalidated.';
   }
   $('la-groups').hidden=automaticReport;
   const stale=report&&(pool.some(r=>!matchedSet.has(identity(r)))||matches.some(({row})=>row.decision==='poor')||matches.some(({row,r})=>typeof r.manual_keep==='boolean'&&r.manual_keep!==(row.decision==='keep')));

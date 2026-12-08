@@ -110,6 +110,12 @@ export function reviewEvidence({caption, medians, stable, triggered, visual, vis
   if (caption.every(v => v < 0) && visual.every(v => v < 0)) {
     return {status:'red', evidence:'gradient-opposition', reason:'Gradients pointed against the selected references in both caption and visual comparisons. Inspect the images and references together.'};
   }
+  // Red needs both original banks in both modes. A redraw reuses its
+  // reference center and can support an orange review only.
+  if (weakBanks(caption, medians, WIDER_REVIEW_RATIO).every(Boolean) &&
+      weakBanks(visual, visualMedians, WIDER_REVIEW_RATIO).every(Boolean)) {
+    return {status:'red', evidence:'paired-relative-low', reason:'Both original caption and both original visual scores were below 70% of their respective medians. Priority for manual review.'};
+  }
   function confirmedBelow(ratio) {
     if (!weakBanks(caption, medians, ratio).every(Boolean)) return false;
     const visualWeak = weakBanks(visual, visualMedians, ratio);

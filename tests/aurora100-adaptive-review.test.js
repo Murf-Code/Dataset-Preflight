@@ -19,7 +19,7 @@ test('review distinguishes abstention, repeated low compatibility, local diversi
   assert.equal(run({hasCaption:false,visualOnly:true,triggered:true}),'visual-only-low');
   assert.equal(run({hasCaption:false,visualOnly:true}),'no-signal');
   assert.equal(run({caption:[.04,.05],triggered:true}),'abstained');
-  assert.equal(run({caption:[.04,.05],triggered:true,visual:[.04,.05],visualMedians:[.3,.3]}),'repeated-low');
+  assert.equal(run({caption:[.04,.05],triggered:true,visual:[.04,.05],visualMedians:[.3,.3]}),'paired-relative-low');
   assert.equal(run({caption:[.04,.05],triggered:true,visual:[.04,.23],visualMedians:[.3,.3],extra:{pair:1,score:.04}}),'repeated-low');
   assert.equal(run({caption:[.04,.05],triggered:true,visual:[.04,.23],visualMedians:[.3,.3]}),'mixed');
   assert.equal(run({caption:[.04,.05],triggered:true,peers:[.28,.29],sharedPeers:3}),'compatible-peers');
@@ -27,7 +27,9 @@ test('review distinguishes abstention, repeated low compatibility, local diversi
   assert.equal(screenForConfirmation(wider.caption,base.medians,[-1,-1]),true);
   assert.equal(screenForConfirmation(wider.caption,base.medians,[-1,-1],{wider:false}),false);
   assert.equal(screenForConfirmation([.19,.3],base.medians,[-1,-1]),false);
-  assert.equal(run(wider),'wider-review');
+  assert.equal(run(wider),'paired-relative-low');
+  assert.equal(reviewEvidence({...base,...wider}).status,'red');
+  assert.equal(run({...wider,locked:false}),'abstained');
   assert.equal(run({...wider,visual:[.18,.23]}),'mixed');
   assert.equal(run({...wider,visual:[.18,.23],extra:{pair:1,score:.19}}),'wider-review');
   assert.equal(run({...wider,peers:[.29,.29],sharedPeers:3}),'compatible-peers');
