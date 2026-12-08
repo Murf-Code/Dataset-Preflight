@@ -32,15 +32,16 @@ const server=createServer(async(req,res)=>{
   }
   const a100=rel.match(/^src\/aurora100-probe\/(manifest\.json|encoder\.onnx|text\.onnx|velocity\.onnx|tokenizer\.json)$/)?.[1];
   if(a100){
-   let data;
-   for(const path of [resolve(root,rel),resolve(root,'.cache','aurora100-probe',a100)]){
-    try{data=await readFile(path);break}catch(e){if(e.code!=='ENOENT')throw e}
+   let data;const contract=new URL(req.url,'http://localhost').searchParams.get('contract');
+   if(contract&&!['aurora100-flow-head-v1','aurora100-flow-head-v2'].includes(contract))throw Error('Unsupported graph contract');
+   for(const dir of [resolve(root,'src','aurora100-probe'),resolve(root,'.cache','aurora100-probe')]){
+    try{const m=JSON.parse(await readFile(resolve(dir,'manifest.json'),'utf8'));if((contract&&m.graph_contract!==contract)||(!contract&&a100==='manifest.json'&&m.graph_contract!=='aurora100-flow-head-v2'))continue;data=await readFile(resolve(dir,a100));break}catch(e){if(e.code!=='ENOENT')throw e}
    }
    if(data){res.writeHead(200,{...headers,'Content-Type':types[extname(a100)],'Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return}
    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),600000),cancel=()=>{if(!res.writableEnded)abort.abort()};
    res.once('close',cancel);
    try{
-    const upstream=await fetch('https://github.com/Murf-Code/Dataset-Preflight/releases/download/aurora100-model-v1/'+a100,{method:req.method,redirect:'follow',signal:abort.signal,headers:{Accept:'application/octet-stream'}});
+    const base='https://github.com/Murf-Code/Dataset-Preflight/releases/download/';const get=version=>fetch(base+'aurora100-model-'+version+'/'+a100,{method:req.method,redirect:'follow',signal:abort.signal,headers:{Accept:'application/octet-stream'}});let upstream=await get(contract==='aurora100-flow-head-v1'?'v1':'v2');if(!contract&&a100==='manifest.json'&&upstream.status===404){await upstream.body?.cancel();upstream=await get('v1')}
     if(!upstream.ok){await upstream.body?.cancel();res.writeHead(upstream.status===404?503:502,{...headers,'Content-Type':'text/plain; charset=utf-8'});res.end('Verified model download temporarily unavailable.');return}
     const len=upstream.headers.get('content-length'),limit=a100==='manifest.json'?1024**2:300_000_000;
     if(len&&(!/^\d+$/.test(len)||Number(len)>limit))throw Error('Unexpected model file size');

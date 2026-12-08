@@ -11,4 +11,4 @@ const T=(type,data,dims)=>new ort.Tensor(type,data,dims),finite=(t,n)=>{if(t.dat
 const z=finite((await run('encoder.onnx',{image:T('float32',new Float32Array(196608),[1,3,256,256])})).latent,32768);
 const ids=new BigInt64Array(192);ids.set([2n,32n,3n]);const {context,mask}=await run('text.onnx',{ids:T('int64',ids,[1,192])});finite(context,192*512);
 const v=await run('velocity.onnx',{latent:z,timestep:T('float32',Float32Array.of(.5),[1]),context,mask});
-finite(v.velocity,32768);finite(v.features,256*512);console.log('100M WASM graph smoke passed; GPU remains unverified');
+finite(v.velocity,32768);finite(v.features,256*512);if(m.graph_contract==='aurora100-flow-head-v2')finite(v.block12,512);console.log('100M WASM graph smoke passed; GPU remains unverified');

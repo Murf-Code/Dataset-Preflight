@@ -1,7 +1,7 @@
 """Export pinned Aurora100M encoder, conditioner and frozen features. Developer-only tool.
 Weight storage is INT8/FP16; arithmetic is FP32, not native INT8 execution.
 """
-import argparse, hashlib, json, pathlib, shutil, types
+import argparse, base64, hashlib, json, pathlib, shutil, types
 import numpy as np
 import torch
 from torch import nn
@@ -101,10 +101,12 @@ class Velocity(nn.Module):
     def __init__(self,model):
         super().__init__();self.model=model;self.features=None
         self.model.out_linear.register_forward_pre_hook(self.capture)
+        self.model.blocks[11].register_forward_hook(self.capture_block12)
     def capture(self,module,args): self.features=args[0]
+    def capture_block12(self,module,args,out): self.block12=out.mean(dim=1)
     def forward(self,latent,timestep,context,mask):
         v=self.model(latent,timestep,context,mask,return_dict=False)[0]
-        return v,self.features
+        return v,self.features,self.block12
 
 def export(module,args,names,outputs,path):
     with torch.no_grad():
@@ -155,18 +157,22 @@ def main():
         ix=np.linspace(0,len(a)-1,min(256,len(a)),dtype=np.int64)
         return dict(length=len(a),indices=ix.tolist(),values=a[ix].astype(float).tolist())
     with torch.no_grad():
-        v,features=velocity(z,torch.tensor([.5]),context,mask)
-    self_test=dict(latent=signature(z),context=signature(context),velocity=signature(v),features=signature(features))
+        v,features,block12=velocity(z,torch.tensor([.5]),context,mask)
+        null=text.null_prompt.detach().float().reshape(1,192,512)
+        null_mask=torch.ones(1,192,dtype=torch.bool)
+        nv,nf,nb=velocity(z,torch.tensor([.5]),null,null_mask)
+        gradient=2*v.reshape(128,256)@features.reshape(256,512)/v.numel()
+    self_test=dict(latent=signature(z),context=signature(context),velocity=signature(v),features=signature(features),block12=signature(block12),gradient=signature(gradient),null_velocity=signature(nv),null_features=signature(nf),null_block12=signature(nb))
     parity={}
     parity["encoder"]=export(encoder,(image,),["image"],["latent"],out/"encoder.onnx")
     parity["text"]=export(text,(ids,),["ids"],["context","mask"],out/"text.onnx")
-    parity["velocity"]=export(velocity,(z,torch.tensor([.5]),context,mask),["latent","timestep","context","mask"],["velocity","features"],out/"velocity.onnx")
+    parity["velocity"]=export(velocity,(z,torch.tensor([.5]),context,mask),["latent","timestep","context","mask"],["velocity","features","block12"],out/"velocity.onnx")
     shutil.copyfile(root/"tokenizer"/"tokenizer.json",out/"tokenizer.json")
     names=["encoder.onnx","text.onnx","velocity.onnx","tokenizer.json"]
     files=[dict(name=n,bytes=(out/n).stat().st_size,sha256=hashlib.file_digest(open(out/n,"rb"),"sha256").hexdigest()) for n in names]
     if sum(f["bytes"] for f in files)>300_000_000:raise RuntimeError("Storage target exceeded; inspect constant folding/weight types before publishing")
     manifest=dict(schema="preflight-aurora100-assets-v1",model=MODEL,revision=REV,files=files,
-                  graph_contract="aurora100-flow-head-v1",precision="INT8/FP16 storage, FP32 arithmetic",
+                  graph_contract="aurora100-flow-head-v2",null_context_b64=base64.b64encode(null.cpu().numpy().astype("<f4").tobytes()).decode("ascii"),precision="INT8/FP16 storage, FP32 arithmetic",
                   parity_relative_rms=parity,self_test=self_test,encoder_reference="custom mean-patchify-BN path; upstream encoder parity pending")
     (out/"manifest.json").write_text(json.dumps(manifest,indent=2))
 if __name__=="__main__":main()

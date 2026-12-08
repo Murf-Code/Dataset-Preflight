@@ -34,6 +34,9 @@ jobs:
           name: aurora100-probe-assets
           path: .cache/aurora100-probe/
           if-no-files-found: error
+      - run: python -m pip install playwright==1.51.0 pillow
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/aurora100-browser.py
       - name: Publish versioned model downloads
         if: github.ref == 'refs/heads/research/diffusion-training-probe'
         env:
@@ -41,17 +44,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=aurora100-model-v1
+          tag=aurora100-model-v2
           if gh release view "$tag" --json assets > /tmp/aurora-release-assets.json 2>/dev/null; then
             python -c 'import json; a=json.load(open("/tmp/aurora-release-assets.json"))["assets"]; assert {"manifest.json","encoder.onnx","text.onnx","velocity.onnx","tokenizer.json"} <= {x["name"] for x in a}, "Existing release incomplete; do not overwrite versioned assets"'
           else
             printf '%s\n' 'AuroraIMG2-100M (Apache-2.0), AuroraAI-Research; FLUX.2-small-decoder (Apache-2.0), Black Forest Labs. Modified: INT8/FP16 weight storage and ONNX encoder/text/velocity graphs. https://huggingface.co/AuroraAI-Research/AuroraIMG2-100M https://huggingface.co/black-forest-labs/FLUX.2-small-decoder' > .cache/aurora100-probe/NOTICE.txt
             cp /usr/share/common-licenses/Apache-2.0 .cache/aurora100-probe/LICENSE.txt
-            gh release create "$tag" .cache/aurora100-probe/{manifest.json,encoder.onnx,text.onnx,velocity.onnx,tokenizer.json,NOTICE.txt,LICENSE.txt} --target "$GITHUB_SHA" --title "Aurora 100M downloadable model assets v1 (research)" --notes "Model-only assets for automatic local browser caching. Pinned upstream revision 8a79ccc3e1c3de521f820c1a5f0544b46debdae8. INT8/FP16 storage, FP32 arithmetic. Export and WASM smoke verified; browser/GPU validation remains experimental. Not an application release." --prerelease
+            gh release create "$tag" .cache/aurora100-probe/{manifest.json,encoder.onnx,text.onnx,velocity.onnx,tokenizer.json,NOTICE.txt,LICENSE.txt} --target "$GITHUB_SHA" --title "Aurora 100M downloadable model assets v2 (research)" --notes "Model-only assets for automatic local browser caching. Pinned upstream revision 8a79ccc3e1c3de521f820c1a5f0544b46debdae8. INT8/FP16 storage, FP32 arithmetic. Includes pooled block-12 output and learned null context. Export and WASM smoke verified; WebGPU remains experimental. Not an application release." --prerelease
           fi
-      - run: python -m pip install playwright==1.51.0 pillow
-      - run: python -m playwright install --with-deps chromium
-      - run: python tests/aurora100-browser.py
       - run: cp serve.mjs prepare-vision.mjs prepare-probe-runtime.mjs prepare-asset-seeds.mjs package.json dist/
       - uses: actions/upload-artifact@v4
         with:
