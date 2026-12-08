@@ -1,3 +1,4 @@
+import {AUTO_INFLUENCE_METHOD} from './aurora100-adaptive-review.js';
 export const COLORS=['green','yellow','red'];
 export const LABELS={green:'Positive evidence',yellow:'Uncertain',red:'Priority review'};
 const HASH=/^[a-f0-9]{64}$/;
@@ -9,4 +10,4 @@ export function matchAnalysis(report,rows){
  return rows.flatMap(row=>{const r=by.get(key(row.imageHash,row.captionHash));return r?[{row,r}]:[]});
 }
 export function groupSummary(matches){const groups=new Map();for(const {r} of matches){const g=groups.get(r.group)??{group:r.group,total:0,green:0,yellow:0,red:0};g.total++;g[r.status]++;groups.set(r.group,g)}return [...groups.values()].sort((a,b)=>a.group-b.group)}
-export function reviewExplanation(r){if(r.method==='frozen-influence-v1')return r.reason??'Experimental reference compatibility; not proof of training harm.';if(r.method==='fizgig-group-loss-v1')return r.reason??'Group-relative training-loss evidence. Not proof of training quality.';return r.status==='green'?'Positive contribution evidence in the miniature model.':r.status==='red'?'Priority inspection: negative average contribution. Not proof of a bad image.':'Mixed or weak contribution evidence. No removal recommendation.'}
+export function reviewExplanation(r){if([AUTO_INFLUENCE_METHOD,'frozen-influence-v1'].includes(r.method))return r.reason??'Experimental reference compatibility; not proof of training harm.';if(r.method==='fizgig-group-loss-v1')return r.reason??'Group-relative training-loss evidence. Not proof of training quality.';return r.status==='green'?'Positive contribution evidence in the miniature model.':r.status==='red'?'Priority inspection: negative average contribution. Not proof of a bad image.':'Mixed or weak contribution evidence. No removal recommendation.'}

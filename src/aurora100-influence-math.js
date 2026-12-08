@@ -27,14 +27,31 @@ export function selectReferences(features,hashes,i,similarities){
  ranked.sort((a,b)=>b.m-a.m||a.j-b.j);
  return ranked.slice(0,Math.max(3,Math.ceil(.75*pool.length))).map(x=>x.j);
 }
-export function scoreBank(candidate,reference,hashes,onProgress=()=>{},signal){
+export function scoreBank(candidate,reference,hashes,onProgress=()=>{},signal,withPeers=false){
  const n=hashes.length,features=candidate.map(x=>x.feature),sim=features.map(a=>Float32Array.from(features,b=>dot(a,b))),result=[],cache=new Map();
+ const nearest = withPeers ? sim.map((scores,i) => {
+  const seen = new Set([hashes[i]]);
+  return Array.from(scores.keys()).sort((a,b)=>scores[b]-scores[a]||a-b).filter(j=>{
+   if(seen.has(hashes[j]))return false;
+   seen.add(hashes[j]);return true;
+  }).slice(0,8);
+ }) : null;
  for(let i=0;i<n;i++){
   signal?.throwIfAborted();const refs=selectReferences(features,hashes,i,sim),key=[...refs].sort((a,b)=>a-b).join(',');
   let center=cache.get(key);
   if(!center&&refs.length){const sum=new Float64Array(reference[0].gradient.length);for(const j of refs)for(let k=0;k<sum.length;k++)sum[k]+=reference[j].gradient[k];center=unit(sum);if(cache.size>=16)cache.delete(cache.keys().next().value);cache.set(key,center)}
   const score=center&&dot(center,center)>0?cosine(candidate[i].gradient,center):null;
   result.push({score,reference_indices:refs,reference_count:refs.length,mean_loss:candidate[i].loss});
+  if (nearest) {
+   const peers = nearest[i].filter(j => nearest[j].includes(i) && sim[i][j] > 0);
+   let peerScore = null;
+   if (peers.length >= 3) {
+    const sum = new Float64Array(candidate[i].gradient.length);
+    for (const j of peers) for(let k=0;k<sum.length;k++) sum[k] += reference[j].gradient[k];
+    peerScore = cosine(candidate[i].gradient,sum);
+   }
+   Object.assign(result[i], {peers, peerScore});
+  }
   onProgress(i+1,n);
  }
  return result;

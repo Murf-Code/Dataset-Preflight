@@ -15,7 +15,7 @@ try:
         except Exception:time.sleep(.1)
     else:raise RuntimeError("Local app server unavailable")
     with sync_playwright() as p:
-        browser=p.chromium.launch(args=["--no-sandbox"])
+        browser=p.chromium.launch(args=["--no-sandbox"], executable_path=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE"))
         page=browser.new_page(viewport={"width":1440,"height":1000},accept_downloads=True)
         page.set_default_timeout(120000)
         errors=[];external=[]
@@ -35,6 +35,10 @@ try:
         assert page.locator("#la-public").is_visible()
         assert not page.locator("#probe-start").is_visible()
         assert page.locator("#la-start").is_disabled()
+        assert page.locator("#la-start").inner_text() == "Start Scan"
+        assert not page.locator("#la-method").is_visible()
+        page.locator("#la-research summary").click()
+        page.locator("#la-use-research").check()
         page.locator("#la-device").select_option("cpu")
         page.locator("#la-method").select_option("influence")
         assert page.locator("#la-conditioning").is_visible()
@@ -109,6 +113,32 @@ try:
         assert len(evidence["records"])==3
         assert sum(r["decision"]=="keep" for r in evidence["review_decisions"])==1
         page.locator('[data-stage="3"]').click()
+        page.locator("#la-use-research").uncheck()
+        page.locator("#la-research summary").click()
+        scan_files=[]
+        for i in range(10):
+            img=Image.new("RGB",(320,320),(36+i*17,72,120))
+            img.paste((240,230,220),(20+i*5,20,100+i*5,150))
+            b=BytesIO();img.save(b,format="PNG")
+            scan_files.extend([{"name":f"scan-{i}.png","mimeType":"image/png","buffer":b.getvalue()},
+                               {"name":f"scan-{i}.txt","mimeType":"text/plain","buffer":b"geometric pattern"}])
+        page.locator("#files").set_input_files(scan_files)
+        page.wait_for_function("document.querySelector('#status').textContent.includes('Loaded 10 images')")
+        page.locator('[data-stage="3"]').click()
+        assert page.locator("#la-start").inner_text()=="Start Scan"
+        page.locator("#la-start").click()
+        page.wait_for_function("document.querySelector('#la-status').textContent.startsWith('Analysis complete') || document.querySelector('#la-status').dataset.tone==='error'",timeout=240000)
+        assert page.locator("#la-status").inner_text().startswith("Analysis complete"),page.locator("#la-status").inner_text()
+        page.locator("#la-view").click()
+        assert page.locator("#la-gallery article").count()==10
+        with page.expect_download() as d:page.locator("#la-export").click()
+        scan=json.loads(Path(d.value.path()).read_text())
+        assert scan["method"]=="frozen-influence-adaptive-v1" and scan["calls"]["optimizer"]==0
+        assert scan["calls"]["denoiser"]==80 and scan["backend"] in {"cpu","gpu"}
+        assert all(r["decision"]=="auto" for r in scan["review_decisions"])
+        print("PASS: automatic Start Scan, "+scan["backend"]+", 80 denoiser calls, zero updates, evidence export.",flush=True)
+        page.locator('[data-stage="3"]').click()
+        page.locator("#la-research summary").click()
         page.locator("#la-clear").click()
         page.wait_for_function("document.querySelector('#la-status').textContent.includes('cache cleared')")
         assert not external,external

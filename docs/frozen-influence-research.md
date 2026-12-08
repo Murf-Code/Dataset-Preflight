@@ -90,3 +90,41 @@ Alternative research cutoff: both banks below 0.70 of their own positive median,
 Real CPU browser frozen worker passed 80 evaluations / zero updates on 10 synthetic images (workflow 47990299514, job 147220655957); Linux/Windows 248 regression tests passed; actual v2 release published. Full scan passed again on latest code in workflow 47990483540. Slim ZIP 6,344,849 bytes, base64 8,459,800 bytes on bc89d5f. Physical WebGPU and representative full-dataset browser timings remain unverified.
 
 UI decision: do not hide the experimental controls yet. Target single Start Scan with automatic device, initial 8-draw frozen scan, targeted independent confirmation as a research direction, evidence and uncertainty rather than forced removals. Compare caption-conditioned and learned-null signals on identical representative data, test real 6M vs 100M influence with matched inputs, test incremental benefit of training, validate cutoff and high-contamination abstention on independent datasets, and verify actual Fizgig outcomes before choosing a final automatic workflow. No public scoring or UI changes from this audit.
+
+## Experiment 14 — Adaptive Start Scan preview
+
+### GPU evidence replay
+
+The two supplied complete reports contained 407 matching image/caption hashes, one model revision, eight evaluations per image, zero optimizer updates, and nine recorded backend parity checks per scan. Relative RMS values were at most 0.00001046. Replay the reports locally with:
+
+    node tools/research/audit-browser-influence.mjs CAPTION_REPORT.json VISUAL_REPORT.json
+
+| Measurement | Captions | Learned null |
+| --- | ---: | ---: |
+| Recorded wall time | 523,292 ms | 501,856 ms |
+| Recomputed bank Spearman | 0.912510 | 0.791621 |
+| Recomputed mean gradient cosine | 0.180015 | 0.145894 |
+| Recomputed reference overlap, intersection / larger bank | 96.010% | 96.691% |
+| Per-bank minimum | 0.02055 / 0.01438 | 0.01660 / 0.00605 |
+| Per-bank lower IQR fence | −0.06490 / −0.08191 | −0.00585 / −0.02129 |
+| Replayed green / uncertain / red | 407 / 0 / 0 | 407 / 0 / 0 |
+| Both scores below half the respective median | 25 | 25 |
+
+Cross-conditioning mean-score Spearman is 0.929947. The half-median sets overlap on 19 images and have a union of 31. Every score was positive and every fence negative, so all green follows from the old rule. Agreement in ranking and reference membership shows repeatability under the tested noise draws. It gives no false-positive rate, and it does not validate that the majority defines the intended dataset.
+
+### Preview inference policy
+
+The default workflow uses one Start Scan button and verified WebGPU with WASM fallback at session setup. It keeps the original 100M caption-conditioned quick pass, paired banks and both timesteps. An image enters the visual screen with either score below 55% of that bank's positive median, nonpositive, or below its legacy fence. This cutoff routes measurement and is not a decision threshold. There is no quota. Missing captions use the learned null context. If all captions are absent, the initial visual results can surface weak compatibility without a cross-conditioning verdict.
+
+A targeted visual pass draws 8–24 reference images from the stable caption reference core and 8–24 disjoint controls by hash. No candidate's exact image hash contributes to its own reference direction. Controls set visual-score medians, using independent candidate/reference noise. Visual targets reuse the initial noise under the other conditioning to reduce variation. An ambiguous pair gets one independently seeded candidate redraw against its existing reference. The repeated candidate draw does not constitute an independent reference bank. Local comparisons use mutual block-12 neighbors, no candidate hash, and independent reference gradients. Three shared neighbors and stronger scores in both banks produce a possible diversity explanation, not a validated group label.
+
+Consistent positive-but-low scores lead to review, disagreement or poor reference support leads to uncertainty, and priority requires negative gradient cosine in both comparisons under both conditions with no stronger local explanation. Negative cosine describes first-order opposition to the selected gradient in the measured output projection. The application cannot determine downstream LoRA interference, infer intended subject mix, or decide which image should be removed. Keep decisions are protected and no image is edited or removed. The model assets remain outside the application package and are downloaded into verified browser storage. Research settings retain the old miniature-training and full caption/null scans. Aurora 6M, miniature training, and quadratic influence do not run in the default workflow. Block 12 is used for references and peer context, with no stand-alone representation classifier.
+
+The caption report sends 77/407 images to visual confirmation and covers all 25 images flagged by the full visual report under the retrospective half-median rule. The runtime design would need 484 additional denoiser evaluations on that routing, at most 638 if all candidates require a redraw. That is 81–85% fewer visual calls than a full visual scan, or 40–43% fewer calls overall than two full scans. This is a reproduced routing and call-count calculation. The reports do not include gradient vectors, so they cannot show whether the compact visual panel reproduces full-visual decisions or whether the shortlist benefits training.
+
+### Next validation and exit criteria
+
+1. Run full and targeted visual references on the same cached latent inputs, with the same initial noise, on independent photographic, stylized, anthropomorphic, and NSFW datasets. Freeze cutoffs before these runs. Compare against caption-only, full null-only, and both full scans. Measure shortlist retention, false flags on clean rare concepts, abstention, and actual CPU/WebGPU wall time. Include 0%, 10%, 20%, and 40–50% contamination and competing intended groups. Treat the full two-pass score as a comparison baseline, not ground truth. A provisional target is at least 90% retention of jointly flagged full-scan candidates, less than 10% false flags on labeled clean minority examples, and at least 30% fewer calls overall.
+2. Test whether outcomes depend on the small reference panel. Repeat with three independently selected panels and report per-image stability. Compare with matched labeled references for mixed datasets. Automatic references cannot settle which cohort was intended without additional evidence. Stress test near-duplicates separately because exact-byte deduplication does not protect against repeated source families.
+3. In Fizgig, freeze the score and compare full dataset, score-selected removal, several matched random-removal draws, Fizgig-loss-selected removal from a separate run, and full-dataset adaptive weighting. Start at the verified shortlist size (19/407, about 5%) with three paired training seeds. Match optimizer updates, schedule, initialization, and held-out prompt and generation seeds. Balance random groups for subject/folder exposure, account for the retained-images exposure increase, and run a fixed-exposure sensitivity check. Track historical per-image residual and convergence as secondary diagnostics. Use blinded held-out generation preferences, fidelity, diversity, rare coverage, and copying as outcomes. Repeat on new datasets and at 10/15/20% only after a positive pilot. No Fizgig code change is needed to run these controls with existing datasets, saved loss logs and training controls.
+4. Require improvement against matched random and the strongest cheap baseline with a paired interval excluding zero and no material loss of rare coverage before calling the score predictive. If targeted confirmation fails the full-scan agreement or runtime gate, retain a caption-only screen with explicit abstention and use full null scans in research. If neither policy improves real LoRA outcomes, revisit the reference objective before introducing more model compute.

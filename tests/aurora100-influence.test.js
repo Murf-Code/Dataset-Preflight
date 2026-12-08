@@ -28,3 +28,29 @@ test('frozen scan uses four disjoint banks, no training, retains manual keep and
  assert.equal(report.calls.denoiser,80);assert.equal(report.calls.optimizer,0);assert.equal(report.calls.text,10);assert.ok([...seen.values()].every(s=>s.size===8));assert.ok(report.records.every(r=>r.status==='yellow'&&r.reference_images.every(bank=>!bank.includes(r.sha256))));assert.equal(rows[0].decision,'keep');assert.equal(matchAnalysis(report,rows).length,10);assert.match(reviewExplanation(report.records[0]),/Insufficient/);
  await assert.rejects(analyzeInfluence({rows,engine:{...engine,influence:false},signal:new AbortController().signal}),/version 2/);
 });
+
+test('automatic scan runs targeted null inference and protects kept images without extra target draws',async()=>{
+ const rows=Array.from({length:20},(_,i)=>({path:String(i).padStart(2,'0'),imageHash:(i+1).toString(16).padStart(8,'0').padEnd(64,'0'),captionHash:'b'.repeat(64),caption:'pattern',decision:i===19?'keep':'auto',file:i}));
+ const features=new Float32Array(131072),residual=new Float32Array(32768),block12=new Float32Array(512);
+ features[0]=1;
+ const nullContext={},seen=[];
+ const engine={influence:true,backend:'cpu',nullContext,encodeImage:async f=>f,encodeText:async()=>({original_tokens:1,retained_tags:1,total_tags:1}),predict:async(i,text,t,seed)=>{
+  seen.push({i,visual:text===nullContext,t,seed});
+  residual[0]=i>=18?-1:1;
+  residual[256]=i<18?i/50:0;
+  block12[0]=i<18?1:0;
+  block12[1]=i<18?0:1;
+  return {features,residual,block12};
+ }};
+ const report=await analyzeInfluence({rows,engine,conditioning:'adaptive',signal:new AbortController().signal});
+ assert.equal(report.method,'frozen-influence-adaptive-v1');
+ assert.equal(report.calls.optimizer,0);
+ assert.equal(seen.filter(c=>!c.visual).length,160);
+ assert.equal(report.reference_summary.eligible_for_confirmation,1);
+ assert.equal(report.reference_summary.visually_measured,1);
+ assert.equal(report.records[18].evidence,'gradient-opposition');
+ assert.equal(report.records[19].evidence,'protected');
+ assert.equal(report.records[19].visual_bank_scores,null);
+ assert.equal(rows[19].decision,'keep');
+ assert.ok(seen.filter(c=>c.i===18&&c.visual).every(c=>seen.some(d=>d.i===c.i&&!d.visual&&d.seed===c.seed)));
+});
