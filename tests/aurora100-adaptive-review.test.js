@@ -23,6 +23,15 @@ test('review distinguishes abstention, repeated low compatibility, local diversi
   assert.equal(run({caption:[.04,.05],triggered:true,visual:[.04,.23],visualMedians:[.3,.3],extra:{pair:1,score:.04}}),'repeated-low');
   assert.equal(run({caption:[.04,.05],triggered:true,visual:[.04,.23],visualMedians:[.3,.3]}),'mixed');
   assert.equal(run({caption:[.04,.05],triggered:true,peers:[.28,.29],sharedPeers:3}),'compatible-peers');
+  const wider={caption:[.17,.20],triggered:true,visual:[.18,.19],visualMedians:[.3,.3]};
+  assert.equal(screenForConfirmation(wider.caption,base.medians,[-1,-1]),true);
+  assert.equal(screenForConfirmation(wider.caption,base.medians,[-1,-1],{wider:false}),false);
+  assert.equal(screenForConfirmation([.19,.3],base.medians,[-1,-1]),false);
+  assert.equal(run(wider),'wider-review');
+  assert.equal(run({...wider,visual:[.18,.23]}),'mixed');
+  assert.equal(run({...wider,visual:[.18,.23],extra:{pair:1,score:.19}}),'wider-review');
+  assert.equal(run({...wider,peers:[.29,.29],sharedPeers:3}),'compatible-peers');
+  assert.equal(run({...wider,protectedKeep:true}),'protected');
   const opposed={caption:[-.1,-.2],triggered:true,visual:[-.1,-.2],visualMedians:[.3,.3]};
   assert.equal(run(opposed),'gradient-opposition');
   assert.equal(run({...opposed,protectedKeep:true}),'protected');

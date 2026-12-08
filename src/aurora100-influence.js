@@ -50,7 +50,7 @@ export async function analyzeInfluence({rows,engine,mode='quick',conditioning='c
  let adaptive=null;
  if (automatic) {
   const medians=results.map(pair=>quantile(reps.map(i=>pair[i].score).filter(Number.isFinite),.5));
-  const screened=rows.map((_,i)=>screenForConfirmation([first[i].score,second[i].score],medians,[fa,fb]));
+  const screened=rows.map((_,i)=>screenForConfirmation([first[i].score,second[i].score],medians,[fa,fb],{wider:!visualOnly}));
   const targets=rows.flatMap((row,i)=>screened[i]&&hasCaptions[i]&&row.decision!=='keep'?[i]:[]);
   const panel=stable&&targets.length?confirmationPanel(rows,results,reps):null;
   let visual=null;
@@ -76,7 +76,7 @@ export async function analyzeInfluence({rows,engine,mode='quick',conditioning='c
  if (adaptive) {
   const {medians,screened,targets,panel,visual}=adaptive;
   report.protocol.conditioning=visualOnly?'Learned null context throughout; no captions were present.':'Existing frequency-prioritized captions, learned null for missing captions and targeted confirmation.';
-  report.protocol.scoring='Descriptive automatic review: positive cohort medians, two caption comparisons, weak-score screening at 55% of either positive median, targeted null panel, paired weak-score checks at 50% of each median, local mutual-peer comparison. Negative in both comparisons in both conditions alone can be prioritized if reference checks pass. No fixed quota or inference of LoRA harm.';
+  report.protocol.scoring='Descriptive automatic review: positive cohort medians, two caption comparisons, screening below 55% of either positive median or below 70% of both positive medians when captions are present, targeted null panel, paired review at 50% and 70% of each median, redraws at the 50% cutoff, local mutual-peer comparison. Negative in both comparisons in both conditions alone can be prioritized if reference checks pass. No fixed quota or inference of LoRA harm.';
   report.protocol.reference+=' Visual uses a smaller panel from the caption reference core and distinct, hash-sampled controls. Visual thresholds are calibrated to those controls, not to full-scan scores.';
   Object.assign(report.reference_summary,{caption_medians:medians,visual_medians:visual?.medians??null,visual_references:panel?.references??[],visual_controls:panel?.controls??[],screened:screened.filter(Boolean).length,eligible_for_confirmation:targets.length,visually_measured:visual?.scores.size??0,additional_visual_draws:visual?.extra.size??0});
  }

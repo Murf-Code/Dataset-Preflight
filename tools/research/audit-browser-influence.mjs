@@ -40,7 +40,7 @@ if(!captions||!visual||captions.revision!==visual.revision)throw Error('Expected
 const c=inspect(captions), v=inspect(visual), joined=new Map(visual.records.map(r=>[id(r),r]));
 const rows=captions.records;
 if(rows.length!==joined.size||rows.some(r=>!joined.has(id(r))))throw Error('Evidence exports do not match by image and caption hash.');
-const targets=rows.flatMap((row,i)=>screenForConfirmation(row.bank_scores,c.medians,c.fences)?[i]:[]);
+const targets=rows.flatMap((row,i)=>screenForConfirmation(row.bank_scores,c.medians,c.fences,{wider:false})?[i]:[]);
 const eligible=targets.filter(i=>!rows[i].manual_keep&&rows[i].caption_tokens>0);
 const panel=confirmationPanel(rows.map(r=>({imageHash:r.sha256})),
   [0,1].map(b=>rows.map(r=>({reference_indices:r.reference_indices[b]}))),rows.map((_,i)=>i));

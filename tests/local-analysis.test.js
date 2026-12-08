@@ -11,6 +11,7 @@ test('an existing adaptive report can display repeated weakness without changing
  const record={status:'yellow',evidence:'repeated-low',bank_scores:[.02,.08],visual_bank_scores:[-.01,.01],peer_scores:[null,null]};
  assert.equal(reviewStatus(record,method),'orange');
  assert.equal(record.status,'yellow');
+ assert.equal(reviewStatus({...record,evidence:'wider-review'},method),'orange');
  assert.equal(reviewStatus({...record,evidence:'compatible-peers'},method),'yellow');
  assert.equal(reviewStatus({...record,status:'red'},method),'red');
  assert.equal(reviewStatus(record,'frozen-influence-v1'),'yellow');

@@ -6,7 +6,7 @@ export const ADAPTIVE_COLORS=['green','yellow','orange','red'];
 export function reviewStatus(record, method) {
  // Keep the exported worker verdict intact. Old adaptive evidence can be
  // displayed in four advisory tiers without a new model run.
- return method===AUTO_INFLUENCE_METHOD&&record.status==='yellow'&&record.evidence==='repeated-low'
+ return method===AUTO_INFLUENCE_METHOD&&record.status==='yellow'&&['repeated-low','wider-review'].includes(record.evidence)
   ?'orange':record.status;
 }
 

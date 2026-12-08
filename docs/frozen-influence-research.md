@@ -190,3 +190,7 @@ Use four advisory tiers in Results. Existing `repeated-low` evidence displays as
 | Mild contrast increase | −.00632 | 3/3 |
 
 The mismatch effect was similar in size to the benign brightness change, and benign changes also lowered scores in both banks. Reproducible direction alone therefore cannot distinguish a defect from a benign variation. The compact browser visual panel, valid unusual subjects, moderate real-world compression and actual LoRA outcomes still need independent validation.
+
+### Wider review rerun
+
+New caption-conditioned scans retain the original screen and also confirm images below 70% of both caption-bank medians. Review priority keeps repeated weakness below 50% first, then shows the wider group when caption and visual evidence both support it. Keep protection, the local-peer check, the red rule, and the 50% redraw trigger stay in effect. In the saved 913-image scan, 27 additional caption candidates would route to visual confirmation. The final count depends on new measurements. Importing old evidence does not create new confirmation data.

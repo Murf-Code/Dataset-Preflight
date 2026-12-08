@@ -3,6 +3,7 @@ import {cosine, quantile, unit} from './aurora100-influence-math.js';
 export const AUTO_INFLUENCE_METHOD = 'frozen-influence-adaptive-v1';
 const SCREEN_RATIO = .55;
 const CONFIRM_RATIO = .5;
+const WIDER_REVIEW_RATIO = .7;
 const MAX_REFERENCES = 24;
 const MAX_CONTROLS = 24;
 
@@ -11,7 +12,8 @@ export function weakBanks(scores, medians, ratio = CONFIRM_RATIO) {
     (score <= 0 || (medians[i] > 0 && score < ratio * medians[i])));
 }
 
-export function screenForConfirmation(scores, medians, fences) {
+export function screenForConfirmation(scores, medians, fences, {wider = true} = {}) {
+  if (wider && medians.every(m => m > 0) && weakBanks(scores, medians, WIDER_REVIEW_RATIO).every(Boolean)) return true;
   return weakBanks(scores, medians, SCREEN_RATIO).some((weak, i) =>
     weak || (Number.isFinite(scores[i]) && fences[i] !== null && scores[i] < fences[i]));
 }
@@ -108,12 +110,17 @@ export function reviewEvidence({caption, medians, stable, triggered, visual, vis
   if (caption.every(v => v < 0) && visual.every(v => v < 0)) {
     return {status:'red', evidence:'gradient-opposition', reason:'Gradients pointed against the selected references in both caption and visual comparisons. Inspect the images and references together.'};
   }
-  const captionWeak = weakBanks(caption, medians);
-  const visualWeak = weakBanks(visual, visualMedians);
-  const repeated = visualWeak.every(Boolean) ||
-    (extra && visualWeak[1-extra.pair] && weakBanks([extra.score], [visualMedians[extra.pair]])[0]);
-  if (captionWeak.every(Boolean) && repeated) {
-    return {status:'yellow', evidence:'repeated-low', reason:'Compatibility was weak with captions and in repeated visual measurements. Check whether the image adds needed coverage.'};
+  function confirmedBelow(ratio) {
+    if (!weakBanks(caption, medians, ratio).every(Boolean)) return false;
+    const visualWeak = weakBanks(visual, visualMedians, ratio);
+    return visualWeak.every(Boolean) ||
+      Boolean(extra && visualWeak[1-extra.pair] && weakBanks([extra.score], [visualMedians[extra.pair]], ratio)[0]);
+  }
+  if (confirmedBelow(CONFIRM_RATIO)) {
+    return {status:'yellow', evidence:'repeated-low', reason:'Compatibility was below half the respective medians across caption and repeated visual comparisons. Review this image first.'};
+  }
+  if (confirmedBelow(WIDER_REVIEW_RATIO)) {
+    return {status:'yellow', evidence:'wider-review', reason:'Compatibility was below 70% of the respective medians across caption and repeated visual comparisons. Check whether the image adds needed coverage.'};
   }
   return {status:'yellow', evidence:'mixed', reason:'Caption and visual comparisons did not consistently show weak compatibility. Review in dataset context.'};
 }
