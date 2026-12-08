@@ -3,11 +3,13 @@ import {head,train,lossGradient} from './aurora100-head.js';
 import {analyze100} from './aurora100-analysis.js';
 import {analyzeLoss100} from './aurora100-loss-watch.js';
 import {analyzeInfluence} from './aurora100-influence.js';
+import {scanText} from './text-screen.js';
 let active=false;
 self.onmessage=async e=>{
  if(active||e.data?.type!=='run')return;active=true;const {manifest,rows,device,mode,task,conditioning}=e.data,signal=new AbortController().signal;
  const send=message=>self.postMessage(message);let engine;
  try{
+  if(task==='text-screen'){send({type:'complete',report:await scanText({rows,signal,progress:p=>send({type:'progress',...p})})});return}
   engine=await connectAurora100(manifest,device,detail=>send({type:'progress',phase:'Initializing model',detail}),signal);
   send({type:'backend',backend:engine.backend,detail:engine.backend_detail,fallback:engine.fallback??null,self_test:engine.selfTest});
   if(task==='device-test'){

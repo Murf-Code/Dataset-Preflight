@@ -1,4 +1,6 @@
 import {createServer} from 'node:http';
+import {createHash} from 'node:crypto';
+import {TEXT_MODEL} from './src/text-screen-assets.js';
 import {readFile,realpath} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,6 +26,10 @@ const server=createServer(async(req,res)=>{
    let data;for(const path of [resolve(root,rel),resolve(root,'dist',rel)]){try{data=await readFile(path);break}catch(e){if(e.code!=='ENOENT')throw e}}
    if(!data)throw Error('Seed unavailable');
    res.writeHead(200,{...headers,'Content-Type':types[extname(rel)]??'text/plain; charset=utf-8','Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data);return
+  }
+  if(rel==='src/ppocr-v5-mobile.onnx'){
+   try{const r=await fetch(TEXT_MODEL.url,{signal:AbortSignal.timeout(120000),redirect:'follow'});if(!r.ok||!r.body)throw Error('Text model unavailable');const chunks=[];let n=0;for await(const chunk of r.body){n+=chunk.length;if(n>TEXT_MODEL.bytes)throw Error('Text model too large');chunks.push(chunk)}const data=Buffer.concat(chunks);if(data.length!==TEXT_MODEL.bytes||createHash('sha256').update(data).digest('hex')!==TEXT_MODEL.sha256)throw Error('Text model integrity failure');res.writeHead(200,{...headers,'Content-Type':'application/octet-stream','Content-Length':data.length});res.end(req.method==='HEAD'?undefined:data)}catch{res.writeHead(502,headers);res.end('Text model unavailable')}
+   return;
   }
   const runtimeAsset=rel.startsWith('src/vision-runtime/')?rel.slice('src/vision-runtime/'.length):null;
   if(runtimeAsset&&RUNTIME_FILES.includes(runtimeAsset)&&runtimeAsset!=='LICENSE'){
